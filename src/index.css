@@ -1,0 +1,256 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "Tajawal", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--amta-canvas);
+  --color-surface: var(--amta-surface);
+  --color-surface-subtle: var(--amta-surface-subtle);
+  --color-surface-elevated: var(--amta-surface-elevated);
+  --color-border-hair: var(--amta-border);
+  --color-ink: var(--amta-ink);
+  --color-ink-muted: var(--amta-ink-muted);
+  --color-ink-faint: var(--amta-ink-faint);
+
+  --color-sage: var(--amta-sage);
+  --color-sage-soft: var(--amta-sage-soft);
+  --color-lavender: var(--amta-lavender);
+  --color-lavender-soft: var(--amta-lavender-soft);
+  --color-sky: var(--amta-sky);
+  --color-sky-soft: var(--amta-sky-soft);
+  --color-amber-warm: var(--amta-amber);
+  --color-amber-soft: var(--amta-amber-soft);
+  --color-coral: var(--amta-coral);
+  --color-coral-soft: var(--amta-coral-soft);
+}
+
+:root {
+  --amta-canvas: #F3F8FA;
+  --amta-surface: #FFFFFF;
+  --amta-surface-subtle: #E8F1F5;
+  --amta-surface-elevated: #FFFFFF;
+  --amta-border: #D5E4EC;
+  --amta-ink: #12232E;
+  --amta-ink-muted: #476273;
+  --amta-ink-faint: #728C9C;
+
+  --amta-sage: #1D6F96;
+  --amta-sage-soft: #E1F1F7;
+  --amta-lavender: #5A60A2;
+  --amta-lavender-soft: #ECEEF8;
+  --amta-sky: #1E8099;
+  --amta-sky-soft: #E0F2F6;
+  --amta-amber: #9A652E;
+  --amta-amber-soft: #F8F0E5;
+  --amta-coral: #B84D52;
+  --amta-coral-soft: #F9EAEC;
+}
+
+.dark {
+  --amta-canvas: #0D151B;
+  --amta-surface: #131F27;
+  --amta-surface-subtle: #1A2A35;
+  --amta-surface-elevated: #1D2F3B;
+  --amta-border: #253A47;
+  --amta-ink: #E6F1F6;
+  --amta-ink-muted: #96B2C2;
+  --amta-ink-faint: #658293;
+
+  --amta-sage: #5FB8DC;
+  --amta-sage-soft: #162F3D;
+  --amta-lavender: #9EA8EC;
+  --amta-lavender-soft: #1F2438;
+  --amta-sky: #62C6C9;
+  --amta-sky-soft: #152E31;
+  --amta-amber: #E2B074;
+  --amta-amber-soft: #2C2318;
+  --amta-coral: #E68C91;
+  --amta-coral-soft: #311E22;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[lang="ar"] {
+  font-family: var(--font-arabic);
+  letter-spacing: 0;
+}
+
+.dark body {
+  letter-spacing: 0.006em;
+}
+
+html[lang="ar"].dark body {
+  letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.amta-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.amta-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.amta-scroll::-webkit-scrollbar-thumb {
+  background: rgba(29, 111, 150, 0.22);
+  border-radius: 9999px;
+}
+
+.dark .amta-scroll::-webkit-scrollbar-thumb {
+  background: rgba(95, 184, 220, 0.22);
+}
+
+@keyframes amta-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes amta-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes amta-popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes amta-sheet-up {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes amta-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes amta-row-stagger {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes amta-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes amta-wave-dot {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes amta-ripple-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+.animate-amta-in {
+  animation: amta-fade-up 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-amta-modal {
+  animation: amta-scale-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-amta-popover {
+  animation: amta-popover-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-amta-sheet {
+  animation: amta-sheet-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-amta-backdrop {
+  animation: amta-backdrop-in 180ms ease-out both;
+}
+
+.animate-amta-stagger {
+  animation: amta-row-stagger 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-amta-msg {
+  animation: amta-msg-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-amta-wave {
+  animation: amta-wave-dot 1.15s ease-in-out infinite;
+}
+
+.animate-amta-ripple {
+  animation: amta-ripple-ring 1.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}

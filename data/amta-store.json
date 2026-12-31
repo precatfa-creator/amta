@@ -1,0 +1,577 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "seed-1",
+      "title": "Morning planning & coffee",
+      "type": "personal",
+      "category": "personal",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2026-12-31",
+      "startTime": "09:00",
+      "durationMinutes": 30,
+      "notes": "Review commitments for the week ahead.",
+      "reminders": [
+        15
+      ],
+      "recurrence": {
+        "frequency": "daily",
+        "interval": 1
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:25:59.094Z",
+      "completedAt": "2026-12-31T20:25:59.094Z"
+    },
+    {
+      "id": "seed-2",
+      "title": "Product roadmap review with Ahmed",
+      "type": "meeting",
+      "category": "work",
+      "priority": "high",
+      "status": "completed",
+      "date": "2026-12-31",
+      "startTime": "11:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "person": "Ahmed Mansour",
+      "organization": "Madar Digital",
+      "location": "Tripoli Office · Room 2",
+      "notes": "Walk through Q1 milestones and delivery dates.",
+      "reminders": [
+        60,
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:13.564Z",
+      "completedAt": "2026-12-31T20:39:13.149Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-3",
+      "title": "Call Mohammed about supplier quote",
+      "type": "call",
+      "category": "work",
+      "priority": "high",
+      "status": "completed",
+      "date": "2026-12-31",
+      "startTime": "14:00",
+      "durationMinutes": 30,
+      "allDay": false,
+      "person": "Mohammed El-Sharef",
+      "location": "Phone",
+      "notes": "Confirm shipping window and revised invoice total.",
+      "reminders": [
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:13.972Z",
+      "completedAt": "2026-12-31T20:39:13.549Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-4",
+      "title": "Dental checkup",
+      "type": "appointment",
+      "category": "health",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2026-12-31",
+      "startTime": "16:00",
+      "durationMinutes": 45,
+      "allDay": false,
+      "person": "Dr. Omar",
+      "location": "Al-Andalus Clinic",
+      "reminders": [
+        60,
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:14.148Z",
+      "completedAt": "2026-12-31T20:39:13.721Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-5",
+      "title": "Send finalized proposal to Ahmed",
+      "type": "commitment",
+      "category": "work",
+      "priority": "high",
+      "status": "completed",
+      "date": "2026-12-30",
+      "startTime": null,
+      "durationMinutes": 0,
+      "allDay": false,
+      "person": "Ahmed Mansour",
+      "notes": "Promised during Tuesday call to send the updated PDF.",
+      "reminders": [
+        0
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:13.361Z",
+      "completedAt": "2026-12-31T20:39:12.937Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-6",
+      "title": "Follow up with Sara on venue booking",
+      "type": "followup",
+      "category": "personal",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2026-12-31",
+      "startTime": null,
+      "durationMinutes": 0,
+      "allDay": false,
+      "person": "Sara",
+      "notes": "Check if Saturday evening reservation is confirmed.",
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:14.374Z",
+      "completedAt": "2026-12-31T20:39:13.945Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-7",
+      "title": "Signed contract from North Africa Logistics",
+      "type": "waiting",
+      "category": "finance",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2027-01-02",
+      "startTime": null,
+      "durationMinutes": 0,
+      "allDay": false,
+      "person": "Karim",
+      "organization": "North Africa Logistics",
+      "notes": "Waiting for countersigned PDF before kicking off billing.",
+      "reminders": [
+        0
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:15.103Z",
+      "completedAt": "2026-12-31T20:39:14.695Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-8",
+      "title": "Strategy sync with design team",
+      "type": "meeting",
+      "category": "work",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2027-01-01",
+      "startTime": "10:30",
+      "durationMinutes": 60,
+      "allDay": false,
+      "person": "Design Team",
+      "location": "Google Meet",
+      "notes": "Finalize mobile navigation polish.",
+      "reminders": [
+        30,
+        10
+      ],
+      "recurrence": {
+        "frequency": "weekly",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:14.749Z",
+      "completedAt": "2026-12-31T20:39:14.317Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-9",
+      "title": "Family dinner",
+      "type": "personal",
+      "category": "family",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2027-01-01",
+      "startTime": "19:30",
+      "durationMinutes": 90,
+      "allDay": false,
+      "location": "Home",
+      "reminders": [
+        60
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:14.911Z",
+      "completedAt": "2026-12-31T20:39:14.502Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-10",
+      "title": "Submit quarterly tax summary",
+      "type": "deadline",
+      "category": "finance",
+      "priority": "high",
+      "status": "completed",
+      "date": "2027-01-03",
+      "startTime": "12:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "notes": "Double check December receipts before filing.",
+      "reminders": [
+        1440,
+        60
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:15.369Z",
+      "completedAt": "2026-12-31T20:39:14.947Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-11",
+      "title": "Organize car service appointment",
+      "type": "task",
+      "category": "errands",
+      "priority": "low",
+      "status": "completed",
+      "date": null,
+      "startTime": null,
+      "durationMinutes": 0,
+      "allDay": false,
+      "notes": "Unscheduled — book whenever there is a free morning slot.",
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:15.707Z",
+      "completedAt": "2026-12-31T20:39:15.286Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "seed-12",
+      "title": "Read notes for mentoring session",
+      "type": "task",
+      "category": "personal",
+      "priority": "low",
+      "status": "completed",
+      "date": null,
+      "startTime": null,
+      "durationMinutes": 0,
+      "allDay": false,
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:25:59.094Z",
+      "updatedAt": "2026-12-31T20:39:15.911Z",
+      "completedAt": "2026-12-31T20:39:15.492Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "d0399601-1918-463d-9213-3faee442e4d3",
+      "title": "Smoke test meeting",
+      "type": "meeting",
+      "category": "work",
+      "priority": "normal",
+      "status": "scheduled",
+      "date": "2027-01-05",
+      "startTime": "12:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:27:48.314Z",
+      "updatedAt": "2026-12-31T20:27:48.451Z",
+      "completedAt": null,
+      "deleted": true,
+      "pendingSync": false
+    },
+    {
+      "id": "cfe8a72e-1de7-4ccb-b972-54d2a0704a66",
+      "title": "اختبار",
+      "type": "task",
+      "category": "personal",
+      "priority": "normal",
+      "status": "completed",
+      "date": null,
+      "startTime": null,
+      "durationMinutes": 0,
+      "allDay": false,
+      "reminders": [
+        60,
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:37:10.864Z",
+      "updatedAt": "2026-12-31T20:39:15.555Z",
+      "completedAt": "2026-12-31T20:39:15.119Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "be612043-1f29-4ec2-b41b-e7bfa4705ed7",
+      "title": "Temporary Overlap Check",
+      "type": "meeting",
+      "category": "health",
+      "priority": "normal",
+      "status": "scheduled",
+      "date": "2026-12-31",
+      "startTime": "09:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:37:15.269Z",
+      "updatedAt": "2026-12-31T20:37:15.981Z",
+      "completedAt": null,
+      "deleted": true,
+      "pendingSync": false
+    },
+    {
+      "id": "5614e1b9-009d-47db-9ba9-51b87674ff46",
+      "title": "Temporary Overlap Check",
+      "type": "meeting",
+      "category": "health",
+      "priority": "normal",
+      "status": "scheduled",
+      "date": "2026-12-31",
+      "startTime": "09:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:37:21.990Z",
+      "updatedAt": "2026-12-31T20:37:43.871Z",
+      "completedAt": null,
+      "deleted": true,
+      "pendingSync": false
+    },
+    {
+      "id": "60a13910-f7d7-408e-ad64-24f270c566a7",
+      "title": "اختبار",
+      "type": "task",
+      "category": "work",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2026-12-29",
+      "startTime": "10:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [
+        60,
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:37:22.291Z",
+      "updatedAt": "2026-12-31T20:39:10.516Z",
+      "completedAt": "2026-12-31T20:39:09.810Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "5b507a89-c797-4480-bccc-062283b417c3",
+      "title": "اختبار2",
+      "type": "task",
+      "category": "work",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2026-12-29",
+      "startTime": "11:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [
+        60,
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:37:28.701Z",
+      "updatedAt": "2026-12-31T20:39:11.743Z",
+      "completedAt": "2026-12-31T20:39:11.296Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "4ffef808-ec43-4045-b303-529650b84ca1",
+      "title": "اختبار3",
+      "type": "task",
+      "category": "work",
+      "priority": "normal",
+      "status": "completed",
+      "date": "2026-12-29",
+      "startTime": "11:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [
+        60,
+        15
+      ],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:37:38.190Z",
+      "updatedAt": "2026-12-31T20:39:12.872Z",
+      "completedAt": "2026-12-31T20:39:12.432Z",
+      "deleted": false,
+      "pendingSync": false
+    },
+    {
+      "id": "e085c969-c79a-4605-b445-984238c9e1a5",
+      "title": "Harbor design review",
+      "type": "meeting",
+      "category": "health",
+      "priority": "normal",
+      "status": "scheduled",
+      "date": "2026-12-31",
+      "startTime": "11:00",
+      "durationMinutes": 60,
+      "allDay": false,
+      "reminders": [],
+      "recurrence": {
+        "frequency": "none",
+        "interval": 1,
+        "until": null
+      },
+      "createdAt": "2026-12-31T20:38:20.759Z",
+      "updatedAt": "2026-12-31T20:38:42.261Z",
+      "completedAt": null,
+      "deleted": true,
+      "pendingSync": false
+    }
+  ],
+  "settings": {
+    "language": "ar",
+    "theme": "light",
+    "timezone": "Africa/Tripoli",
+    "weekStartsOn": 0,
+    "workingHours": {
+      "workingDays": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "startTime": "09:00",
+      "endTime": "17:00"
+    },
+    "notifications": {
+      "enabled": true,
+      "morningSummaryEnabled": true,
+      "morningSummaryTime": "08:00",
+      "eveningSummaryEnabled": true,
+      "eveningSummaryTime": "20:30",
+      "defaultReminders": [
+        60,
+        15
+      ],
+      "quietHoursEnabled": true,
+      "quietHoursStart": "22:30",
+      "quietHoursEnd": "07:00",
+      "useDeclarativeWebPush": true,
+      "channels": {
+        "webPush": true,
+        "telegram": false,
+        "email": false,
+        "whatsapp": false
+      }
+    },
+    "updatedAt": "2026-12-31T20:41:48.274Z"
+  },
+  "notifications": [
+    {
+      "id": "notif-welcome",
+      "itemId": "seed-5",
+      "kind": "system",
+      "title": "Overdue commitment",
+      "body": "Send finalized proposal to Ahmed was due yesterday.",
+      "scheduledFor": "2026-12-31T20:25:59.093Z",
+      "deliveredAt": "2026-12-31T20:25:59.093Z",
+      "read": false,
+      "createdAt": "2026-12-31T20:25:59.093Z"
+    }
+  ],
+  "pushSubscriptions": [],
+  "deliveredReminderKeys": {},
+  "auth": {
+    "passcodeHash": null,
+    "createdAt": null
+  },
+  "updatedAt": "2026-12-31T20:41:48.274Z"
+}

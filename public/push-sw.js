@@ -1,0 +1,261 @@
+/* Amta (أمتى) — Custom Service Worker Push, Action, Badge, Renewal & Sync Extension */
+/* Supports both Declarative Web Push (web_push: 8030) and standard Service Worker push payloads */
+
+function sanitizeSameOriginPath(raw) {
+  if (typeof raw !== 'string') return '/';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/';
+  if (trimmed.includes('\\') || /[\u0000-\u001f\u007f]/.test(trimmed)) return '/';
+  return trimmed.slice(0, 500);
+}
+
+function reportSwError(err, source) {
+  const message = (err && (err.message || String(err))) || 'Unknown service worker error';
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    for (const client of clients) {
+      client.postMessage({
+        type: 'AMTA_SW_ERROR',
+        message: String(message).slice(0, 300),
+        source: source || 'push-sw',
+      });
+    }
+  }).catch(() => {});
+}
+
+self.addEventListener('error', (event) => {
+  reportSwError(event.error || event.message, 'sw:error');
+});
+
+self.addEventListener('unhandledrejection', (event) => {
+  reportSwError(event.reason, 'sw:unhandledrejection');
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    if (event.data) {
+      payload = event.data.json();
+    }
+  } catch (err) {
+    const text = event.data ? event.data.text() : '';
+    payload = {
+      title: 'Amta — أمتى',
+      body: text || 'You have an upcoming reminder.',
+    };
+  }
+
+  // Unwrap Declarative Web Push format if present ({ web_push: 8030, notification: {...} })
+  const notif = payload.notification ? payload.notification : payload;
+  const title = notif.title || payload.title || 'Amta — أمتى';
+  const dir = notif.dir || payload.dir || 'auto';
+  const lang = notif.lang || payload.lang || 'en';
+  const targetUrl = sanitizeSameOriginPath(
+    notif.navigate || (notif.data && notif.data.url) || payload.url || '/'
+  );
+  const suppressIfActive = Boolean(
+    payload.suppressIfActive || (notif.data && notif.data.suppressIfActive)
+  );
+  const notificationId =
+    payload.notificationId || (notif.data && notif.data.notificationId) || null;
+  const itemId = payload.itemId || (notif.data && notif.data.itemId) || null;
+
+  const badgeCount =
+    typeof payload.badgeCount === 'number'
+      ? payload.badgeCount
+      : notif.data && typeof notif.data.badgeCount === 'number'
+        ? notif.data.badgeCount
+        : undefined;
+
+  const options = {
+    body: notif.body || payload.body || '',
+    icon: notif.icon || '/pwa-192x192.png',
+    badge: notif.badge || '/pwa-192x192.png',
+    dir,
+    lang,
+    tag: notif.tag || payload.tag || ('amta-' + Date.now()),
+    renotify: Boolean(notif.renotify !== false),
+    requireInteraction: Boolean(notif.requireInteraction || payload.priority === 'high'),
+    timestamp: notif.timestamp || payload.timestamp || Date.now(),
+    data: Object.assign({}, notif.data || payload.data || {}, {
+      url: targetUrl,
+      notificationId,
+      itemId,
+      badgeCount,
+    }),
+    actions: Array.isArray(notif.actions)
+      ? notif.actions
+      : Array.isArray(payload.actions)
+        ? payload.actions
+        : [
+            { action: 'open', title: lang === 'ar' ? 'فتح' : 'Open' },
+            { action: 'snooze-15', title: lang === 'ar' ? 'تأجيل 15 د' : 'Snooze 15m' },
+            ...(itemId ? [{ action: 'done', title: lang === 'ar' ? 'تم' : 'Mark Done' }] : []),
+          ],
+  };
+
+  const handlePush = async () => {
+    const windowClients = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    });
+
+    // Notify open app windows immediately for real-time sync
+    for (const client of windowClients) {
+      client.postMessage({ type: 'AMTA_NOTIFICATION_RECEIVED', payload });
+    }
+
+    // Update app icon badge where supported
+    if (typeof badgeCount === 'number' && self.navigator && 'setAppBadge' in self.navigator) {
+      if (badgeCount > 0) {
+        self.navigator.setAppBadge(badgeCount).catch(() => {});
+      } else {
+        self.navigator.clearAppBadge().catch(() => {});
+      }
+    }
+
+    // Prevent duplicate OS banner if user is actively looking at Amta and opted in
+    const hasFocusedVisibleClient = windowClients.some(
+      (c) => c.visibilityState === 'visible' && c.focused
+    );
+    if (suppressIfActive && hasFocusedVisibleClient) {
+      return;
+    }
+
+    await self.registration.showNotification(title, options);
+  };
+
+  event.waitUntil(handlePush().catch((err) => reportSwError(err, 'sw:push')));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const action = event.action || 'open';
+  const data = event.notification.data || {};
+  const targetUrl = sanitizeSameOriginPath(data.url || '/');
+
+  const handleAction = async () => {
+    if (action === 'snooze-15' && data.notificationId) {
+      try {
+        const res = await fetch(
+          `/api/notifications/${encodeURIComponent(data.notificationId)}/snooze`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ minutes: 15 }),
+          }
+        );
+        if (res.status === 401) {
+          // App is passcode-locked: open app so user can unlock safely
+          if (self.clients.openWindow) return self.clients.openWindow('/');
+        }
+      } catch (err) {
+        reportSwError(err, 'sw:snooze');
+      }
+      return;
+    }
+
+    if (action === 'done' && data.itemId) {
+      try {
+        const res = await fetch(`/api/items/${encodeURIComponent(data.itemId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'completed' }),
+        });
+        if (res.status === 401) {
+          if (self.clients.openWindow) return self.clients.openWindow('/');
+          return;
+        }
+        if (data.notificationId) {
+          fetch(`/api/notifications/${encodeURIComponent(data.notificationId)}/ack`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event: 'acknowledged' }),
+          }).catch(() => {});
+        }
+      } catch (err) {
+        reportSwError(err, 'sw:done');
+      }
+      return;
+    }
+
+    // Best-effort acknowledgement ping for click/open tracking (never leaks secrets)
+    if (data.notificationId) {
+      fetch(`/api/notifications/${encodeURIComponent(data.notificationId)}/ack`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'opened' }),
+      }).catch(() => {});
+    }
+
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      if ('focus' in client) {
+        await client.focus();
+        client.postMessage({
+          type: 'AMTA_NOTIFICATION_OPEN',
+          itemId: data.itemId || null,
+          notificationId: data.notificationId || null,
+          url: targetUrl,
+        });
+        return;
+      }
+    }
+    if (self.clients.openWindow) {
+      return self.clients.openWindow(targetUrl);
+    }
+  };
+
+  event.waitUntil(handleAction().catch((err) => reportSwError(err, 'sw:notificationclick')));
+});
+
+// Automatic push subscription renewal when a browser rotates endpoint/keys
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const renew = async () => {
+    try {
+      const options =
+        event.oldSubscription && event.oldSubscription.options
+          ? event.oldSubscription.options
+          : { userVisibleOnly: true };
+      const newSub = await self.registration.pushManager.subscribe(options);
+      await fetch('/api/push/reconcile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: newSub.toJSON() }),
+      });
+    } catch (err) {
+      reportSwError(err, 'sw:pushsubscriptionchange');
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        client.postMessage({ type: 'AMTA_PUSH_RESUBSCRIBE_NEEDED' });
+      }
+    }
+  };
+  event.waitUntil(renew());
+});
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'amta-offline-sync') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'AMTA_TRIGGER_SYNC' });
+        }
+      })
+    );
+  }
+});
+
+self.addEventListener('message', (event) => {
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+  if (event.data.type === 'AMTA_SET_BADGE' && self.navigator && 'setAppBadge' in self.navigator) {
+    const count = Number(event.data.count || 0);
+    if (count > 0) {
+      self.navigator.setAppBadge(count).catch(() => {});
+    } else {
+      self.navigator.clearAppBadge().catch(() => {});
+    }
+  }
+});

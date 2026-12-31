@@ -1,0 +1,756 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import type {
+  AppSettings,
+  AuditLogEntry,
+  Language,
+  NotificationDeliveryLog,
+  NotificationItem,
+  NotificationJob,
+  PushDeviceRecord,
+  ScheduleItem,
+} from '../src/types.ts';
+import { DEFAULT_TIMEZONE, addDays, getZonedNow } from '../src/lib/timezone.ts';
+
+export interface PushSubscriptionRecord {
+  id: string;
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  deviceName: string;
+  platform: string;
+  browser: string;
+  locale?: Language;
+  active: boolean;
+  createdAt: string;
+  lastSeenAt: string;
+  lastSuccessAt?: string | null;
+  lastFailureAt?: string | null;
+  lastError?: string | null;
+  failureCount: number;
+  userAgent?: string;
+  userId?: string;
+  tenantId?: string;
+  clientDeviceId?: string;
+}
+
+export interface AuthState {
+  passcodeHash?: string | null; // format: scrypt:salt:hash
+  createdAt?: string | null;
+}
+
+export interface SwErrorEntry {
+  message: string;
+  source?: string;
+  timestamp: string;
+}
+
+export interface MetricsCounters {
+  totalAttempts: number;
+  sent: number;
+  accepted: number;
+  failed: number;
+  invalidSubscriptionsRemoved: number;
+  retries: number;
+  opened: number;
+  acknowledged: number;
+  latencySumMs: number;
+  latencyCount: number;
+  lastTickAt?: string | null;
+}
+
+export interface StoreSchema {
+  version: number;
+  items: ScheduleItem[];
+  settings: AppSettings;
+  notifications: NotificationItem[];
+  pushSubscriptions: PushSubscriptionRecord[];
+  notificationQueue: NotificationJob[];
+  deadLetterQueue: NotificationJob[];
+  deliveryLogs: NotificationDeliveryLog[];
+  auditLogs: AuditLogEntry[];
+  swErrors: SwErrorEntry[];
+  metrics: MetricsCounters;
+  deliveredReminderKeys: Record<string, string>; // key -> ISO timestamp
+  auth: AuthState;
+  updatedAt: string;
+}
+
+const BASE_DATA_DIR = path.resolve(
+  process.env.AMTA_DATA_DIR
+    ? path.resolve(process.env.AMTA_DATA_DIR)
+    : path.join(process.cwd(), 'data')
+);
+
+const STORE_FILE = path.join(BASE_DATA_DIR, 'amta-store.json');
+
+export function getDataDir(): string {
+  fs.mkdirSync(BASE_DATA_DIR, { recursive: true });
+  return BASE_DATA_DIR;
+}
+
+export function defaultMetrics(): MetricsCounters {
+  return {
+    totalAttempts: 0,
+    sent: 0,
+    accepted: 0,
+    failed: 0,
+    invalidSubscriptionsRemoved: 0,
+    retries: 0,
+    opened: 0,
+    acknowledged: 0,
+    latencySumMs: 0,
+    latencyCount: 0,
+    lastTickAt: null,
+  };
+}
+
+export function defaultSettings(): AppSettings {
+  return {
+    language: 'en',
+    theme: 'light',
+    timezone: DEFAULT_TIMEZONE,
+    weekStartsOn: 0, // Sunday (common in Libya / Africa/Tripoli)
+    workingHours: {
+      workingDays: [0, 1, 2, 3, 4], // Sun–Thu
+      startTime: '09:00',
+      endTime: '17:00',
+    },
+    notifications: {
+      enabled: true,
+      morningSummaryEnabled: true,
+      morningSummaryTime: '08:00',
+      eveningSummaryEnabled: true,
+      eveningSummaryTime: '20:30',
+      defaultReminders: [60, 15],
+      quietHoursEnabled: true,
+      quietHoursStart: '22:30',
+      quietHoursEnd: '07:00',
+      useDeclarativeWebPush: true,
+      hideSensitivePreviews: false,
+      suppressPushWhenActive: true,
+      channels: {
+        webPush: true,
+        telegram: false,
+        email: false,
+        whatsapp: false,
+        sms: false,
+      },
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function createSeedItems(): ScheduleItem[] {
+  const now = new Date();
+  const zoned = getZonedNow(DEFAULT_TIMEZONE, now);
+  const today = zoned.date;
+  const tomorrow = addDays(today, 1);
+  const yesterday = addDays(today, -1);
+  const inTwoDays = addDays(today, 2);
+  const inThreeDays = addDays(today, 3);
+  const stamp = now.toISOString();
+
+  return [
+    {
+      id: 'seed-1',
+      title: 'Morning planning & coffee',
+      type: 'personal',
+      category: 'personal',
+      priority: 'normal',
+      status: 'completed',
+      date: today,
+      startTime: '09:00',
+      durationMinutes: 30,
+      notes: 'Review commitments for the week ahead.',
+      reminders: [15],
+      recurrence: { frequency: 'daily', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+      completedAt: stamp,
+    },
+    {
+      id: 'seed-2',
+      title: 'Product roadmap review with Ahmed',
+      type: 'meeting',
+      category: 'work',
+      priority: 'high',
+      status: 'scheduled',
+      date: today,
+      startTime: '11:00',
+      durationMinutes: 60,
+      person: 'Ahmed Mansour',
+      organization: 'Madar Digital',
+      location: 'Tripoli Office · Room 2',
+      notes: 'Walk through Q1 milestones and delivery dates.',
+      reminders: [60, 15],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-3',
+      title: 'Call Mohammed about supplier quote',
+      type: 'call',
+      category: 'work',
+      priority: 'high',
+      status: 'scheduled',
+      date: today,
+      startTime: '14:00',
+      durationMinutes: 30,
+      person: 'Mohammed El-Sharef',
+      location: 'Phone',
+      notes: 'Confirm shipping window and revised invoice total.',
+      reminders: [15],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-4',
+      title: 'Dental checkup',
+      type: 'appointment',
+      category: 'health',
+      priority: 'normal',
+      status: 'scheduled',
+      date: today,
+      startTime: '16:00',
+      durationMinutes: 45,
+      person: 'Dr. Omar',
+      location: 'Al-Andalus Clinic',
+      reminders: [60, 15],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-5',
+      title: 'Send finalized proposal to Ahmed',
+      type: 'commitment',
+      category: 'work',
+      priority: 'high',
+      status: 'scheduled',
+      date: yesterday,
+      startTime: null,
+      durationMinutes: 0,
+      person: 'Ahmed Mansour',
+      notes: 'Promised during Tuesday call to send the updated PDF.',
+      reminders: [0],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-6',
+      title: 'Follow up with Sara on venue booking',
+      type: 'followup',
+      category: 'personal',
+      priority: 'normal',
+      status: 'scheduled',
+      date: today,
+      startTime: null,
+      durationMinutes: 0,
+      person: 'Sara',
+      notes: 'Check if Saturday evening reservation is confirmed.',
+      reminders: [],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-7',
+      title: 'Signed contract from North Africa Logistics',
+      type: 'waiting',
+      category: 'finance',
+      priority: 'normal',
+      status: 'scheduled',
+      date: inTwoDays,
+      startTime: null,
+      durationMinutes: 0,
+      person: 'Karim',
+      organization: 'North Africa Logistics',
+      notes: 'Waiting for countersigned PDF before kicking off billing.',
+      reminders: [0],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-8',
+      title: 'Strategy sync with design team',
+      type: 'meeting',
+      category: 'work',
+      priority: 'normal',
+      status: 'scheduled',
+      date: tomorrow,
+      startTime: '10:30',
+      durationMinutes: 60,
+      person: 'Design Team',
+      location: 'Google Meet',
+      notes: 'Finalize mobile navigation polish.',
+      reminders: [30, 10],
+      recurrence: { frequency: 'weekly', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-9',
+      title: 'Family dinner',
+      type: 'personal',
+      category: 'family',
+      priority: 'normal',
+      status: 'scheduled',
+      date: tomorrow,
+      startTime: '19:30',
+      durationMinutes: 90,
+      location: 'Home',
+      reminders: [60],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-10',
+      title: 'Submit quarterly tax summary',
+      type: 'deadline',
+      category: 'finance',
+      priority: 'high',
+      status: 'scheduled',
+      date: inThreeDays,
+      startTime: '12:00',
+      durationMinutes: 60,
+      notes: 'Double check December receipts before filing.',
+      reminders: [1440, 60],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-11',
+      title: 'Organize car service appointment',
+      type: 'task',
+      category: 'errands',
+      priority: 'low',
+      status: 'scheduled',
+      date: null,
+      startTime: null,
+      durationMinutes: 0,
+      notes: 'Unscheduled — book whenever there is a free morning slot.',
+      reminders: [],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: 'seed-12',
+      title: 'Read notes for mentoring session',
+      type: 'task',
+      category: 'personal',
+      priority: 'low',
+      status: 'scheduled',
+      date: null,
+      startTime: null,
+      durationMinutes: 0,
+      reminders: [],
+      recurrence: { frequency: 'none', interval: 1 },
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+  ];
+}
+
+function normalizePushSubscription(raw: Partial<PushSubscriptionRecord>): PushSubscriptionRecord {
+  const now = new Date().toISOString();
+  return {
+    id: raw.id || `dev-${crypto.createHash('sha256').update(raw.endpoint || crypto.randomUUID()).digest('hex').slice(0, 12)}`,
+    endpoint: String(raw.endpoint || ''),
+    expirationTime: raw.expirationTime ?? null,
+    keys: {
+      p256dh: String(raw.keys?.p256dh || ''),
+      auth: String(raw.keys?.auth || ''),
+    },
+    deviceName: raw.deviceName || 'Registered device',
+    platform: raw.platform || 'Unknown OS',
+    browser: raw.browser || 'Browser',
+    locale: raw.locale === 'ar' ? 'ar' : 'en',
+    active: raw.active !== false,
+    createdAt: raw.createdAt || now,
+    lastSeenAt: raw.lastSeenAt || raw.createdAt || now,
+    lastSuccessAt: raw.lastSuccessAt ?? null,
+    lastFailureAt: raw.lastFailureAt ?? null,
+    lastError: raw.lastError ?? null,
+    failureCount: typeof raw.failureCount === 'number' ? raw.failureCount : 0,
+    userAgent: raw.userAgent,
+    userId: raw.userId || 'owner',
+    tenantId: raw.tenantId || 'default',
+    clientDeviceId: raw.clientDeviceId,
+  };
+}
+
+export function toSafeDeviceRecord(
+  sub: PushSubscriptionRecord,
+  currentClientDeviceId?: string
+): PushDeviceRecord {
+  let endpointHost = 'push-service';
+  try {
+    endpointHost = new URL(sub.endpoint).hostname;
+  } catch {}
+  return {
+    id: sub.id,
+    deviceName: sub.deviceName,
+    platform: sub.platform,
+    browser: sub.browser,
+    locale: sub.locale,
+    active: sub.active,
+    createdAt: sub.createdAt,
+    lastSeenAt: sub.lastSeenAt,
+    lastSuccessAt: sub.lastSuccessAt ?? null,
+    lastFailureAt: sub.lastFailureAt ?? null,
+    failureCount: sub.failureCount,
+    endpointHost,
+    isCurrentDevice: Boolean(currentClientDeviceId && sub.clientDeviceId === currentClientDeviceId),
+  };
+}
+
+function createInitialStore(): StoreSchema {
+  const now = new Date().toISOString();
+  return {
+    version: 2,
+    items: createSeedItems(),
+    settings: defaultSettings(),
+    notifications: [
+      {
+        id: 'notif-welcome',
+        itemId: 'seed-5',
+        kind: 'system',
+        priority: 'normal',
+        category: 'system',
+        title: 'Overdue commitment',
+        body: 'Send finalized proposal to Ahmed was due yesterday.',
+        scheduledFor: now,
+        deliveredAt: now,
+        deliveryStatus: 'sent',
+        read: false,
+        createdAt: now,
+      },
+    ],
+    pushSubscriptions: [],
+    notificationQueue: [],
+    deadLetterQueue: [],
+    deliveryLogs: [],
+    auditLogs: [],
+    swErrors: [],
+    metrics: defaultMetrics(),
+    deliveredReminderKeys: {},
+    auth: { passcodeHash: null, createdAt: null },
+    updatedAt: now,
+  };
+}
+
+class AmtaStore {
+  private data: StoreSchema;
+
+  constructor() {
+    this.data = this.load();
+  }
+
+  private load(): StoreSchema {
+    getDataDir();
+    try {
+      if (fs.existsSync(STORE_FILE)) {
+        const raw = fs.readFileSync(STORE_FILE, 'utf-8');
+        const parsed = JSON.parse(raw) as Partial<StoreSchema>;
+        if (parsed && Array.isArray(parsed.items)) {
+          const defSettings = defaultSettings();
+          const normalizedSubs = Array.isArray(parsed.pushSubscriptions)
+            ? parsed.pushSubscriptions
+                .filter((s) => s && typeof s.endpoint === 'string' && s.endpoint.length > 0)
+                .map((s) => normalizePushSubscription(s))
+            : [];
+          return {
+            version: 2,
+            items: parsed.items,
+            settings: {
+              ...defSettings,
+              ...(parsed.settings || {}),
+              workingHours: {
+                ...defSettings.workingHours,
+                ...(parsed.settings?.workingHours || {}),
+              },
+              notifications: {
+                ...defSettings.notifications,
+                ...(parsed.settings?.notifications || {}),
+                channels: {
+                  ...defSettings.notifications.channels,
+                  ...(parsed.settings?.notifications?.channels || {}),
+                },
+              },
+            },
+            notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+            pushSubscriptions: normalizedSubs,
+            notificationQueue: Array.isArray(parsed.notificationQueue) ? parsed.notificationQueue : [],
+            deadLetterQueue: Array.isArray(parsed.deadLetterQueue) ? parsed.deadLetterQueue : [],
+            deliveryLogs: Array.isArray(parsed.deliveryLogs) ? parsed.deliveryLogs : [],
+            auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+            swErrors: Array.isArray(parsed.swErrors) ? parsed.swErrors : [],
+            metrics: { ...defaultMetrics(), ...(parsed.metrics || {}) },
+            deliveredReminderKeys: parsed.deliveredReminderKeys || {},
+            auth: parsed.auth || { passcodeHash: null, createdAt: null },
+            updatedAt: parsed.updatedAt || new Date().toISOString(),
+          };
+        }
+      }
+    } catch (err) {
+      console.error('[AmtaStore] Failed reading store, initializing fresh data:', err);
+    }
+    const fresh = createInitialStore();
+    this.persist(fresh);
+    return fresh;
+  }
+
+  private persist(next: StoreSchema): void {
+    getDataDir();
+    const tmp = `${STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf-8');
+    fs.renameSync(tmp, STORE_FILE);
+  }
+
+  save(): void {
+    this.data.updatedAt = new Date().toISOString();
+    this.persist(this.data);
+  }
+
+  getAll(): StoreSchema {
+    return this.data;
+  }
+
+  getItems(includeDeleted = false): ScheduleItem[] {
+    return includeDeleted ? this.data.items : this.data.items.filter((i) => !i.deleted);
+  }
+
+  findItem(id: string): ScheduleItem | undefined {
+    return this.data.items.find((i) => i.id === id);
+  }
+
+  upsertItem(item: ScheduleItem): ScheduleItem {
+    const idx = this.data.items.findIndex((i) => i.id === item.id);
+    if (idx >= 0) {
+      const existing = this.data.items[idx];
+      // Clear previous reminder delivery keys when date/time/status changes so updated reminders fire reliably
+      const scheduleChanged =
+        existing.date !== item.date ||
+        existing.startTime !== item.startTime ||
+        existing.status !== item.status ||
+        JSON.stringify(existing.reminders) !== JSON.stringify(item.reminders);
+      if (scheduleChanged) {
+        this.clearReminderKeysForItem(item.id);
+      }
+      this.data.items[idx] = { ...item, pendingSync: false };
+    } else {
+      this.data.items.push({ ...item, pendingSync: false });
+    }
+    this.save();
+    return item;
+  }
+
+  deleteItem(id: string): boolean {
+    const idx = this.data.items.findIndex((i) => i.id === id);
+    if (idx < 0) return false;
+    this.data.items[idx] = {
+      ...this.data.items[idx],
+      deleted: true,
+      updatedAt: new Date().toISOString(),
+    };
+    this.clearReminderKeysForItem(id);
+    this.save();
+    return true;
+  }
+
+  clearReminderKeysForItem(itemId: string): void {
+    const prefix = `item:${itemId}:`;
+    for (const key of Object.keys(this.data.deliveredReminderKeys)) {
+      if (key.startsWith(prefix)) {
+        delete this.data.deliveredReminderKeys[key];
+      }
+    }
+  }
+
+  updateSettings(partial: Partial<AppSettings>): AppSettings {
+    const current = this.data.settings;
+    this.data.settings = {
+      ...current,
+      ...partial,
+      workingHours: {
+        ...current.workingHours,
+        ...(partial.workingHours || {}),
+      },
+      notifications: {
+        ...current.notifications,
+        ...(partial.notifications || {}),
+        channels: {
+          ...current.notifications.channels,
+          ...(partial.notifications?.channels || {}),
+        },
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    this.save();
+    return this.data.settings;
+  }
+
+  addNotification(notif: NotificationItem): NotificationItem {
+    if (notif.idempotencyKey) {
+      const existing = this.data.notifications.find((n) => n.idempotencyKey === notif.idempotencyKey);
+      if (existing) return existing;
+    }
+    this.data.notifications.unshift(notif);
+    // Keep last 250 notifications
+    if (this.data.notifications.length > 250) {
+      this.data.notifications = this.data.notifications.slice(0, 250);
+    }
+    this.save();
+    return notif;
+  }
+
+  addDeliveryLog(log: NotificationDeliveryLog): void {
+    this.data.deliveryLogs.unshift(log);
+    if (this.data.deliveryLogs.length > 300) {
+      this.data.deliveryLogs = this.data.deliveryLogs.slice(0, 300);
+    }
+    this.save();
+  }
+
+  addAuditLog(action: string, detail?: string): void {
+    this.data.auditLogs.unshift({
+      id: `audit-${crypto.randomUUID().slice(0, 8)}`,
+      action,
+      detail: detail ? detail.slice(0, 240) : undefined,
+      timestamp: new Date().toISOString(),
+    });
+    if (this.data.auditLogs.length > 200) {
+      this.data.auditLogs = this.data.auditLogs.slice(0, 200);
+    }
+    this.save();
+  }
+
+  addSwError(entry: SwErrorEntry): void {
+    this.data.swErrors.unshift({
+      message: entry.message.slice(0, 300),
+      source: entry.source ? entry.source.slice(0, 120) : undefined,
+      timestamp: entry.timestamp || new Date().toISOString(),
+    });
+    if (this.data.swErrors.length > 50) {
+      this.data.swErrors = this.data.swErrors.slice(0, 50);
+    }
+    this.save();
+  }
+
+  addPushSubscription(sub: Partial<PushSubscriptionRecord> & { endpoint: string; keys: { p256dh: string; auth: string } }): PushSubscriptionRecord {
+    const now = new Date().toISOString();
+    const existingIdx = this.data.pushSubscriptions.findIndex(
+      (s) => s.endpoint === sub.endpoint || (sub.clientDeviceId && s.clientDeviceId === sub.clientDeviceId)
+    );
+    if (existingIdx >= 0) {
+      const existing = this.data.pushSubscriptions[existingIdx];
+      const merged = normalizePushSubscription({
+        ...existing,
+        ...sub,
+        id: existing.id,
+        createdAt: existing.createdAt,
+        lastSeenAt: now,
+        active: true,
+        failureCount: 0,
+        lastError: null,
+      });
+      this.data.pushSubscriptions[existingIdx] = merged;
+      this.save();
+      return merged;
+    }
+    const created = normalizePushSubscription({
+      ...sub,
+      createdAt: now,
+      lastSeenAt: now,
+      active: true,
+      failureCount: 0,
+    });
+    this.data.pushSubscriptions.push(created);
+    this.save();
+    return created;
+  }
+
+  renamePushSubscription(id: string, deviceName: string): PushSubscriptionRecord | null {
+    const sub = this.data.pushSubscriptions.find((s) => s.id === id);
+    if (!sub) return null;
+    sub.deviceName = deviceName.trim().slice(0, 80) || sub.deviceName;
+    sub.lastSeenAt = new Date().toISOString();
+    this.save();
+    return sub;
+  }
+
+  removePushSubscription(endpoint: string, countAsInvalid = false): boolean {
+    const before = this.data.pushSubscriptions.length;
+    this.data.pushSubscriptions = this.data.pushSubscriptions.filter((s) => s.endpoint !== endpoint);
+    const removed = this.data.pushSubscriptions.length < before;
+    if (removed && countAsInvalid) {
+      this.data.metrics.invalidSubscriptionsRemoved += before - this.data.pushSubscriptions.length;
+    }
+    if (removed) this.save();
+    return removed;
+  }
+
+  removePushSubscriptionById(id: string): boolean {
+    const before = this.data.pushSubscriptions.length;
+    this.data.pushSubscriptions = this.data.pushSubscriptions.filter((s) => s.id !== id);
+    const removed = this.data.pushSubscriptions.length < before;
+    if (removed) this.save();
+    return removed;
+  }
+
+  deactivatePushSubscription(endpoint: string): boolean {
+    const sub = this.data.pushSubscriptions.find((s) => s.endpoint === endpoint);
+    if (!sub) return false;
+    sub.active = false;
+    sub.lastSeenAt = new Date().toISOString();
+    this.save();
+    return true;
+  }
+
+  getSafeDevices(currentClientDeviceId?: string): PushDeviceRecord[] {
+    return this.data.pushSubscriptions.map((s) => toSafeDeviceRecord(s, currentClientDeviceId));
+  }
+
+  markReminderKeyDelivered(key: string): void {
+    this.data.deliveredReminderKeys[key] = new Date().toISOString();
+    // Prune older than 30 days
+    const cutoff = Date.now() - 30 * 86_400_000;
+    for (const [k, iso] of Object.entries(this.data.deliveredReminderKeys)) {
+      if (Date.parse(iso) < cutoff) {
+        delete this.data.deliveredReminderKeys[k];
+      }
+    }
+    this.save();
+  }
+
+  replaceBackup(items: ScheduleItem[], settings?: Partial<AppSettings>): void {
+    this.data.items = items;
+    if (settings) {
+      this.updateSettings(settings);
+    }
+    this.data.deliveredReminderKeys = {};
+    this.save();
+  }
+
+  setPasscodeHash(hash: string | null): void {
+    this.data.auth = {
+      passcodeHash: hash,
+      createdAt: hash ? new Date().toISOString() : null,
+    };
+    this.save();
+  }
+}
+
+export const store = new AmtaStore();

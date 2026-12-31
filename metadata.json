@@ -1,0 +1,6 @@
+{
+  "name": "Amta — أمتى",
+  "description": "Calm personal scheduling and productivity assistant with instant availability checking, bilingual Arabic/English RTL support, offline PWA sync, backend Web Push reminders, and an intelligent AI assistant.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
