@@ -74,7 +74,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ lang, onLogIn, onToggl
         labelled
       >
         <label className="block">
-          <span className="mb-2 block text-sm font-medium keyboard:mb-1">{isAr ? 'البريد الإلكتروني' : 'Email'}</span>
+          <span className="mb-2 block text-sm font-medium flat:mb-1 keyboard:mb-1">{isAr ? 'البريد الإلكتروني' : 'Email'}</span>
           <input
             type="email"
             name="email"
@@ -94,8 +94,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ lang, onLogIn, onToggl
             className={ENTRY_FIELD}
           />
         </label>
-        <label className="mt-4 block keyboard:mt-3">
-          <span className="mb-2 block text-sm font-medium keyboard:mb-1">{isAr ? 'كلمة المرور' : 'Password'}</span>
+        <label className="mt-4 block flat:mt-3 keyboard:mt-3">
+          <span className="mb-2 block text-sm font-medium flat:mb-1 keyboard:mb-1">{isAr ? 'كلمة المرور' : 'Password'}</span>
           <PrivatePasswordInput
             lang={lang}
             name="password"

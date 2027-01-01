@@ -57,7 +57,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
         {
           heading: 'The sidebar',
-          body: 'Types, Categories, Priorities, and People each open a list page. Use the button at the top, or `Ctrl+B`, to shrink it to icons or open it again. You can also click or drag its edge, or double-click an empty spot in it. Scroll the mouse wheel over it to move between pages. On a phone, open it from the menu button in the top bar, or swipe the page sideways to move between the tabs at the bottom. Amta remembers your choice on each device.',
+          body: 'Types, Categories, Priorities, and People each open a list page. To shrink it to icons or open it again, press `Ctrl+B`, click or drag its edge, or double-click an empty spot in it. Scroll the mouse wheel over it to move between pages. On a phone, open it from the menu button in the top bar, or swipe the page sideways to move between the tabs at the bottom. Amta remembers your choice on each device.',
         },
       ],
     },
@@ -84,7 +84,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
         {
           heading: 'القائمة الجانبية',
-          body: 'النوع والتصنيف والأولوية والأشخاص يفتح كل منها صفحة قائمة. استخدم الزر في أعلاها أو `Ctrl+B` لتصغيرها إلى أيقونات أو فتحها. يمكنك أيضًا النقر على حافتها أو سحبها، أو النقر مرتين على مكان فارغ فيها. حرّك عجلة الفأرة فوقها للتنقل بين الصفحات. على الهاتف افتحها من زر القائمة في الشريط العلوي، أو اسحب الصفحة جانبياً للتنقل بين التبويبات في الأسفل. يتذكر أمتى اختيارك على كل جهاز.',
+          body: 'النوع والتصنيف والأولوية والأشخاص يفتح كل منها صفحة قائمة. لتصغيرها إلى أيقونات أو فتحها اضغط `Ctrl+B` أو انقر على حافتها أو اسحبها، أو انقر مرتين على مكان فارغ فيها. حرّك عجلة الفأرة فوقها للتنقل بين الصفحات. على الهاتف افتحها من زر القائمة في الشريط العلوي، أو اسحب الصفحة جانبياً للتنقل بين التبويبات في الأسفل. يتذكر أمتى اختيارك على كل جهاز.',
         },
       ],
     },
@@ -425,7 +425,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
         {
           heading: 'Account',
-          body: 'Online, you log in with your email. Your photo, name, phone and password are in Profile, at the bottom of the sidebar. Changing the password logs out your other devices.',
+          body: 'Online, you log in with your email. Your photo, name, phone and password are in Profile, at the bottom of the sidebar. Changing the password logs out your other devices. To log out, press the door icon at the top of the sidebar.',
         },
         {
           heading: 'Passcode',
@@ -447,7 +447,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
         {
           heading: 'الحساب',
-          body: 'في النسخة المنشورة على الإنترنت تدخل ببريدك الإلكتروني. تجد صورتك واسمك وهاتفك وكلمة المرور في الملف الشخصي أسفل القائمة الجانبية. تغيير كلمة المرور يُسجّل خروج أجهزتك الأخرى.',
+          body: 'في النسخة المنشورة على الإنترنت تدخل ببريدك الإلكتروني. تجد صورتك واسمك وهاتفك وكلمة المرور في الملف الشخصي أسفل القائمة الجانبية. تغيير كلمة المرور يُسجّل خروج أجهزتك الأخرى. لتسجيل الخروج اضغط أيقونة الباب أعلى القائمة الجانبية.',
         },
         {
           heading: 'رمز المرور',

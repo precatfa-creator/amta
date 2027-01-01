@@ -1,17 +1,18 @@
 {
   "name": "amta",
   "private": true,
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "dev:login": "npm run build && tsx scripts/login-test.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.js",
     "build:vercel": "vite build && tsx scripts/build-vercel.ts",
     "start": "node dist-server/server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist dist-server",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/schedule.test.ts src/lib/nlp.test.ts"
+    "test": "tsx --test \"src/lib/*.test.ts\""
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

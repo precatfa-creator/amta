@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Globe,
+  LogOut,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -45,6 +46,8 @@ interface SidebarProps {
   onOpenNotifications: () => void;
   onToggleLanguage: () => void;
   onToggleTheme: () => void;
+  /** Only with an account. Takes the place of the collapse button, since the border collapses it too. */
+  onLogOut?: () => void;
 }
 
 const RAIL_WIDTH = 68;
@@ -147,7 +150,7 @@ export const Sidebar: React.FC<SidebarProps> = (props) => {
             {showRail ? <SidebarRail {...props} /> : <SidebarPanel {...props} />}
           </div>
         </div>
-        {/* Mouse and touch shortcut only; keyboard users have the toggle button and Ctrl+B. */}
+        {/* Mouse and touch shortcut only; keyboard users have Ctrl+B. */}
         <div
           data-sidebar-edge
           aria-hidden="true"
@@ -205,18 +208,23 @@ const SidebarRail: React.FC<SidebarProps> = ({
   onOpenNotifications,
   onToggleLanguage,
   onToggleTheme,
+  onLogOut,
 }) => {
   const isAr = lang === 'ar';
   const t = translations[lang];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-1 py-3">
-      <RailButton
-        label={isAr ? 'توسيع القائمة' : 'Expand sidebar'}
-        icon={isAr ? PanelRightOpen : PanelLeftOpen}
-        onClick={onToggleCollapsed}
-        expanded={false}
-      />
+      {onLogOut ? (
+        <RailButton label={isAr ? 'تسجيل الخروج' : 'Log out'} icon={LogOut} onClick={onLogOut} />
+      ) : (
+        <RailButton
+          label={isAr ? 'توسيع القائمة' : 'Expand sidebar'}
+          icon={isAr ? PanelRightOpen : PanelLeftOpen}
+          onClick={onToggleCollapsed}
+          expanded={false}
+        />
+      )}
       <button
         type="button"
         onClick={onQuickAdd}
@@ -301,7 +309,7 @@ const RailButton: React.FC<{
       active ? 'bg-sage-soft text-sage' : 'text-ink-muted hover:bg-surface-subtle hover:text-ink'
     }`}
   >
-    <Icon className="h-4 w-4" aria-hidden="true" />
+    <Icon className={`h-4 w-4 ${Icon === LogOut ? 'rtl:-scale-x-100' : ''}`} aria-hidden="true" />
     {badge > 0 && (
       <span className="absolute end-1 top-1 text-[9px] font-bold text-sage tabular-nums">{badge}</span>
     )}
@@ -325,10 +333,22 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
   onOpenNotifications,
   onToggleLanguage,
   onToggleTheme,
+  onLogOut,
 }) => {
   const isAr = lang === 'ar';
   const t = translations[lang];
-  const CollapseIcon = isAr ? PanelRightClose : PanelLeftClose;
+  const collapseLabel = isAr ? 'طي القائمة' : 'Collapse sidebar';
+  const corner = isDrawer
+    ? { label: t.actions.close, icon: X, onClick: onCloseMobile }
+    : onLogOut
+      ? { label: isAr ? 'تسجيل الخروج' : 'Log out', icon: LogOut, onClick: onLogOut }
+      : {
+          label: collapseLabel,
+          hint: `${collapseLabel} (Ctrl+B)`,
+          icon: isAr ? PanelRightClose : PanelLeftClose,
+          onClick: onToggleCollapsed,
+          expanded: true,
+        };
 
   // In the drawer every destination also closes it, otherwise the result stays hidden behind it.
   const go = (action: () => void) => () => {
@@ -345,13 +365,13 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
         </span>
         <button
           type="button"
-          onClick={isDrawer ? onCloseMobile : onToggleCollapsed}
-          aria-label={isDrawer ? t.actions.close : isAr ? 'طي القائمة' : 'Collapse sidebar'}
-          title={isDrawer ? t.actions.close : isAr ? 'طي القائمة (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
-          aria-expanded={isDrawer ? undefined : true}
+          onClick={corner.onClick}
+          aria-label={corner.label}
+          title={corner.hint ?? corner.label}
+          aria-expanded={corner.expanded}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
         >
-          {isDrawer ? <X className="h-4 w-4" /> : <CollapseIcon className="h-4 w-4" />}
+          <corner.icon className={`h-4 w-4 ${corner.icon === LogOut ? 'rtl:-scale-x-100' : ''}`} aria-hidden="true" />
         </button>
       </div>
 

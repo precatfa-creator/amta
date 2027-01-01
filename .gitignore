@@ -6,8 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
-data/vapid.json
-# Fonts without a license for publishing
-src/assets/fonts/
+# Schedules saved by the local version
+data/
 dist-server/
 .vercel/

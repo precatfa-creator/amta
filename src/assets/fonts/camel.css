@@ -1,0 +1,36 @@
+/* The Year of The Camel, (c) HadiType Foundry. The Saudi Ministry of Culture offers it free of
+   charge to individuals and organizations: https://x.com/MOCSaudi/status/1759554981135306810
+   It draws smaller than Tajawal, hence size-adjust. */
+@font-face {
+  font-family: "Amta Numerals";
+  font-weight: 100 500;
+  font-display: swap;
+  src: url("./TheYearofTheCamel-Medium.otf") format("opentype");
+  size-adjust: 107%;
+  unicode-range: U+30-3A, U+660-669;
+}
+
+@font-face {
+  font-family: "Amta Numerals";
+  font-weight: 501 900;
+  font-display: swap;
+  src: url("./TheYearofTheCamel-Bold.otf") format("opentype");
+  size-adjust: 107%;
+  unicode-range: U+30-3A, U+660-669;
+}
+
+@font-face {
+  font-family: "Amta Title";
+  font-weight: 100 500;
+  font-display: swap;
+  src: url("./TheYearofTheCamel-Medium.otf") format("opentype");
+  size-adjust: 112%;
+}
+
+@font-face {
+  font-family: "Amta Title";
+  font-weight: 501 900;
+  font-display: swap;
+  src: url("./TheYearofTheCamel-Bold.otf") format("opentype");
+  size-adjust: 112%;
+}

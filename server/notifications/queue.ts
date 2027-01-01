@@ -4,7 +4,7 @@ import { store } from '../store.ts';
 import type { WebPushAdapter } from './adapters.ts';
 import { computeBackoffMs } from './validation.ts';
 
-export const APP_VERSION = process.env.APP_VERSION?.trim() || '2.0.0-pwa';
+export const APP_VERSION = process.env.APP_VERSION?.trim() || '0.1.0';
 const MAX_ATTEMPTS = 4;
 
 export function enqueuePushJobsForNotification(notification: NotificationItem): NotificationJob[] {

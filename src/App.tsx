@@ -61,6 +61,7 @@ import { buildPath, parseRoute } from './lib/routes';
 import type { Route } from './lib/routes';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { AmtaLoader } from './components/AmtaLoader';
+import { diveIntoApp, flyOutOfApp } from './lib/entryDive';
 import { AmtaLogo } from './components/AmtaLogo';
 import { SwipeablePage } from './components/SwipeablePage';
 import { Sidebar } from './components/Sidebar';
@@ -1192,8 +1193,13 @@ export default function App() {
         body: JSON.stringify({ passcode }),
       });
       setSessionToken(res.token);
-      setAuthStatus((prev) => ({ ...prev, authenticated: true }));
-      await loadBootstrap();
+      const openApp = await diveIntoApp();
+      try {
+        setAuthStatus((prev) => ({ ...prev, authenticated: true }));
+        await loadBootstrap();
+      } finally {
+        openApp();
+      }
       return true;
     } catch {
       return false;
@@ -1206,7 +1212,13 @@ export default function App() {
     if (previous?.email && previous.email.toLowerCase() !== email.trim().toLowerCase()) {
       await forgetDeviceData();
     }
-    await loadBootstrap();
+    // The schedule loads while the login page is out of sight.
+    const openApp = await diveIntoApp();
+    try {
+      await loadBootstrap();
+    } finally {
+      openApp();
+    }
   };
 
   /** Clears this device's copy of the account, on screen and in storage. */
@@ -1242,9 +1254,14 @@ export default function App() {
       showToast(isAr ? 'تعذّر الخروج. تحقق من الاتصال.' : 'Could not log out. Check your connection.');
       return;
     }
-    await forgetDeviceData();
-    setAuthStatus((prev) => ({ ...prev, authenticated: false }));
-    switchView('today');
+    const showLogin = await flyOutOfApp();
+    try {
+      await forgetDeviceData();
+      setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+      switchView('today');
+    } finally {
+      showLogin();
+    }
   };
 
   const openQuickAdd = (date?: string, time?: string) => {
@@ -1349,6 +1366,7 @@ export default function App() {
         onOpenNotifications={() => setNotifOpen(true)}
         onToggleLanguage={() => void handleUpdateSettings({ language: lang === 'en' ? 'ar' : 'en' })}
         onToggleTheme={() => void handleUpdateSettings({ theme: isDarkEffective ? 'light' : 'dark' })}
+        onLogOut={authStatus.mode === 'account' ? () => void handleLogOut() : undefined}
       />
 
       {/* Main Content Area */}

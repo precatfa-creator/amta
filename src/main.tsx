@@ -2,10 +2,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { keepAppUpdated } from './lib/appUpdate';
 import { watchKeyboard } from './lib/keyboard';
+import './assets/fonts/camel.css';
 import './index.css';
-
-// Licensed fonts that stay out of Git. Nothing is loaded when the folder is missing.
-import.meta.glob('./assets/fonts/*.css', { eager: true });
 
 // Added from here and not in index.html, where a slow font server would keep the page blank.
 const webFonts = document.createElement('link');
