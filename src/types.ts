@@ -316,5 +316,15 @@ export interface ChatMessage {
   isError?: boolean;
 }
 
-export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help' | 'trash';
+/** About the person using Amta. The email comes from their login and cannot be changed here. */
+export interface Profile {
+  name: string;
+  email: string;
+  phone: string;
+  about: string;
+  /** A small square image as a data URL. */
+  photo: string | null;
+}
+
+export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help' | 'trash' | 'profile';
 export type CalendarViewMode = 'day' | 'week' | 'month' | 'agenda';

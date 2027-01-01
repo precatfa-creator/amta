@@ -62,6 +62,11 @@ export async function processDueQueueJobs(
   );
   if (due.length === 0) return summary;
 
+  // Record these as taken before sending, so two servers never send the same one.
+  for (const job of due) job.status = 'processing';
+  store.save();
+  if (!(await store.flush())) return summary;
+
   const unreadCount = data.notifications.filter((n) => !n.read && !n.dismissed).length;
   const staleEndpoints: string[] = [];
 
@@ -74,7 +79,6 @@ export async function processDueQueueJobs(
       continue;
     }
 
-    job.status = 'processing';
     job.attempts += 1;
     data.metrics.totalAttempts += 1;
 

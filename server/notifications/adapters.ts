@@ -45,12 +45,20 @@ export class InAppAdapter implements NotificationChannelAdapter {
   }
 }
 
+export interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+}
+
 export class WebPushAdapter implements NotificationChannelAdapter {
   readonly channel = 'webPush' as const;
   private webpush: typeof WebPushTypes;
+  private getVapidKeys: () => VapidKeys;
 
-  constructor(webpush: typeof WebPushTypes) {
+  constructor(webpush: typeof WebPushTypes, getVapidKeys: () => VapidKeys) {
     this.webpush = webpush;
+    this.getVapidKeys = getVapidKeys;
   }
 
   isConfigured(settings: AppSettings): boolean {
@@ -147,6 +155,8 @@ export class WebPushAdapter implements NotificationChannelAdapter {
           TTL: ttl,
           urgency,
           topic: tag,
+          // Passed each time, because every account has its own keys.
+          vapidDetails: this.getVapidKeys(),
         }
       );
 

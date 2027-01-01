@@ -57,6 +57,7 @@ export async function apiFetch<T = unknown>(
       const err = new Error(errMsg) as Error & { status?: number; locked?: boolean };
       err.status = res.status;
       err.locked = Boolean(json.locked);
+      if (err.locked) window.dispatchEvent(new Event('amta-locked'));
       throw err;
     } catch (e) {
       if ((e as { status?: number }).status) throw e;

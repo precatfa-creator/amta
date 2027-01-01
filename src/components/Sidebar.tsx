@@ -13,10 +13,11 @@ import {
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { AppView, Language } from '../types';
+import type { AppView, Language, Profile } from '../types';
 import { useWheelStep } from '../hooks/useWheelStep';
 import { translations } from '../lib/i18n';
 import { AmtaLogo } from './AmtaLogo';
+import { Avatar } from './Avatar';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export interface SidebarNavItem {
@@ -30,6 +31,7 @@ interface SidebarProps {
   view: AppView;
   navGroups: SidebarNavItem[][];
   unreadCount: number;
+  profile: Profile;
   isDark: boolean;
   collapsed: boolean;
   mobileOpen: boolean;
@@ -194,6 +196,7 @@ const SidebarRail: React.FC<SidebarProps> = ({
   view,
   navGroups,
   unreadCount,
+  profile,
   isDark,
   onToggleCollapsed,
   onNavigate,
@@ -246,6 +249,18 @@ const SidebarRail: React.FC<SidebarProps> = ({
       </nav>
 
       <div className="flex flex-col items-center gap-1 border-t border-border-hair pt-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('profile')}
+          title={t.nav.profile}
+          aria-label={t.nav.profile}
+          aria-current={view === 'profile' ? 'page' : undefined}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
+            view === 'profile' ? 'bg-sage-soft' : 'hover:bg-surface-subtle'
+          }`}
+        >
+          <Avatar profile={profile} size={30} />
+        </button>
         <RailButton
           label={t.notifications.title}
           icon={Bell}
@@ -299,6 +314,7 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
   view,
   navGroups,
   unreadCount,
+  profile,
   isDark,
   isDrawer = false,
   onToggleCollapsed,
@@ -398,6 +414,26 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
 
       <div className="shrink-0 space-y-2.5 border-t border-border-hair p-3">
         <PWAInstallButton lang={lang} />
+        <button
+          type="button"
+          onClick={go(() => onNavigate('profile'))}
+          aria-current={view === 'profile' ? 'page' : undefined}
+          className={`flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-start transition-colors ${
+            view === 'profile' ? 'bg-sage-soft' : 'hover:bg-surface-subtle'
+          }`}
+        >
+          <Avatar profile={profile} size={32} />
+          <span className="min-w-0 flex-1">
+            <span dir="auto" className="block truncate text-start text-sm font-medium text-ink">
+              {profile.name || t.nav.profile}
+            </span>
+            {profile.email && (
+              <span dir="ltr" className="block truncate text-start text-[11px] text-ink-faint rtl:text-right">
+                {profile.email}
+              </span>
+            )}
+          </span>
+        </button>
         <div className="flex items-center justify-between gap-1">
           <button
             type="button"

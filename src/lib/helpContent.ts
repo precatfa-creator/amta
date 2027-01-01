@@ -408,7 +408,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: 'backup',
     relatedView: 'settings',
     en: {
-      title: 'Backup and passcode',
+      title: 'Backup and account',
       summary: 'Keep a copy, and keep others out.',
       sections: [
         {
@@ -420,13 +420,17 @@ export const HELP_TOPICS: HelpTopic[] = [
           ],
         },
         {
+          heading: 'Account',
+          body: 'Online, you log in with your email. Your photo, name, phone and password are in Profile, at the bottom of the sidebar. Changing the password logs out your other devices.',
+        },
+        {
           heading: 'Passcode',
-          body: 'If Amta runs on a public server, set a passcode of at least 6 characters in Settings. Without one, anyone with the address can open your schedule.',
+          body: 'This is for running Amta yourself without accounts. If Amta runs on a public server, set a passcode of at least 6 characters in Settings. Without one, anyone with the address can open your schedule.',
         },
       ],
     },
     ar: {
-      title: 'النسخ الاحتياطي ورمز المرور',
+      title: 'النسخ الاحتياطي والحساب',
       summary: 'احتفظ بنسخة، واحمِ جدولك.',
       sections: [
         {
@@ -438,8 +442,12 @@ export const HELP_TOPICS: HelpTopic[] = [
           ],
         },
         {
+          heading: 'الحساب',
+          body: 'في النسخة المنشورة على الإنترنت تدخل ببريدك الإلكتروني. تجد صورتك واسمك وهاتفك وكلمة المرور في الملف الشخصي أسفل القائمة الجانبية. تغيير كلمة المرور يُسجّل خروج أجهزتك الأخرى.',
+        },
+        {
           heading: 'رمز المرور',
-          body: 'إذا كان أمتى على خادم عام فاضبط رمز مرور من 6 أحرف على الأقل في الإعدادات. بدونه يستطيع أي شخص لديه الرابط فتح جدولك.',
+          body: 'هذا لتشغيل أمتى بنفسك دون حسابات. إذا كان أمتى على خادم عام فاضبط رمز مرور من 6 أحرف على الأقل في الإعدادات. بدونه يستطيع أي شخص لديه الرابط فتح جدولك.',
         },
       ],
     },

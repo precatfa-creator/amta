@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { callDatabase, HOSTED } from './database.ts';
 import type {
   AppSettings,
   AuditLogEntry,
@@ -9,6 +11,7 @@ import type {
   NotificationItem,
   NotificationJob,
   PushDeviceRecord,
+  Profile,
   ScheduleItem,
 } from '../src/types.ts';
 import { DEFAULT_TIMEZONE, addDays, getZonedNow } from '../src/lib/timezone.ts';
@@ -42,6 +45,8 @@ export interface PushSubscriptionRecord {
 export interface AuthState {
   passcodeHash?: string | null; // format: scrypt:salt:hash
   createdAt?: string | null;
+  /** Signs login sessions. */
+  sessionSecret: string;
 }
 
 export interface SwErrorEntry {
@@ -80,6 +85,9 @@ export interface StoreSchema {
   /** Items removed for good, id -> ISO timestamp. Keeps old offline edits from bringing them back. */
   purgedItemIds: Record<string, string>;
   auth: AuthState;
+  profile: Profile;
+  /** Push keys. Kept here only when hosted, otherwise in their own file. */
+  vapid?: { publicKey: string; privateKey: string; subject: string } | null;
   updatedAt: string;
 }
 
@@ -419,6 +427,16 @@ export function toSafeDeviceRecord(
   };
 }
 
+const EMPTY_PROFILE: Profile = { name: '', email: '', phone: '', about: '', photo: null };
+
+function createAuthState(): AuthState {
+  return {
+    passcodeHash: null,
+    createdAt: null,
+    sessionSecret: crypto.randomBytes(24).toString('hex'),
+  };
+}
+
 function createInitialStore(): StoreSchema {
   const now = new Date().toISOString();
   return {
@@ -450,18 +468,124 @@ function createInitialStore(): StoreSchema {
     metrics: defaultMetrics(),
     deliveredReminderKeys: {},
     purgedItemIds: {},
-    auth: { passcodeHash: null, createdAt: null },
+    auth: createAuthState(),
+    profile: EMPTY_PROFILE,
     updatedAt: now,
   };
 }
 
-class AmtaStore {
+/** Fills in anything a saved copy lacks, such as settings added in a newer version. */
+function normalizeStore(parsed: Partial<StoreSchema>): StoreSchema {
+  const defSettings = defaultSettings();
+  const normalizedSubs = Array.isArray(parsed.pushSubscriptions)
+    ? parsed.pushSubscriptions
+        .filter((s) => s && typeof s.endpoint === 'string' && s.endpoint.length > 0)
+        .map((s) => normalizePushSubscription(s))
+    : [];
+  return {
+    version: 2,
+    items: parsed.items ?? [],
+    settings: {
+      ...defSettings,
+      ...(parsed.settings || {}),
+      workingHours: {
+        ...defSettings.workingHours,
+        ...(parsed.settings?.workingHours || {}),
+      },
+      notifications: {
+        ...defSettings.notifications,
+        ...(parsed.settings?.notifications || {}),
+        channels: {
+          ...defSettings.notifications.channels,
+          ...(parsed.settings?.notifications?.channels || {}),
+        },
+      },
+    },
+    notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+    pushSubscriptions: normalizedSubs,
+    notificationQueue: Array.isArray(parsed.notificationQueue) ? parsed.notificationQueue : [],
+    deadLetterQueue: Array.isArray(parsed.deadLetterQueue) ? parsed.deadLetterQueue : [],
+    deliveryLogs: Array.isArray(parsed.deliveryLogs) ? parsed.deliveryLogs : [],
+    auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+    swErrors: Array.isArray(parsed.swErrors) ? parsed.swErrors : [],
+    metrics: { ...defaultMetrics(), ...(parsed.metrics || {}) },
+    deliveredReminderKeys: parsed.deliveredReminderKeys || {},
+    purgedItemIds: parsed.purgedItemIds || {},
+    auth: { ...createAuthState(), ...parsed.auth },
+    profile: { ...EMPTY_PROFILE, ...parsed.profile },
+    vapid: parsed.vapid ?? null,
+    updatedAt: parsed.updatedAt || new Date().toISOString(),
+  };
+}
+
+interface DatabaseCopy {
+  rev: number;
+  unchanged?: boolean;
+  full?: boolean;
+  state?: Omit<StoreSchema, 'items'> | null;
+  items?: ScheduleItem[];
+}
+
+export class AmtaStore {
   private batching = false;
   private saveAfterBatch = false;
   private data: StoreSchema;
 
-  constructor() {
-    this.data = this.load();
+  // Only used when hosted, where the data lives in the database and this is a copy of it.
+  private rev = -1;
+  private unsaved = false;
+  private stale = false;
+  private savedItems = new Map<string, ScheduleItem>();
+
+  /** Without an account, everything is in a local file. */
+  constructor(private readonly accountId?: string) {
+    this.data = accountId ? normalizeStore({}) : this.load();
+  }
+
+  /** Brings the copy up to date. */
+  async pull(): Promise<void> {
+    const copy = await callDatabase<DatabaseCopy>('amta_pull', {
+      account: this.accountId,
+      since: this.stale ? -1 : this.rev,
+    });
+    if (!copy.unchanged) {
+      if (copy.full) this.savedItems.clear();
+      for (const item of copy.items ?? []) this.savedItems.set(item.id, item);
+      this.data = normalizeStore({ ...copy.state, items: [...this.savedItems.values()] });
+      this.rev = copy.rev;
+    }
+    this.unsaved = false;
+    this.stale = false;
+  }
+
+  /** Saves what changed since the last pull. False means it was not saved and must be redone. */
+  async flush(): Promise<boolean> {
+    if (!this.accountId) return true;
+    if (this.stale) return false;
+    if (!this.unsaved) return true;
+    const { items, ...state } = this.data;
+    const ids = new Set(items.map((i) => i.id));
+    try {
+      const result = await callDatabase<{ ok: boolean; rev: number }>('amta_push', {
+        account: this.accountId,
+        expected: this.rev,
+        new_state: state,
+        upserts: items.filter((i) => this.savedItems.get(i.id) !== i),
+        removed: [...this.savedItems.keys()].filter((id) => !ids.has(id)),
+      });
+      if (!result.ok) {
+        this.stale = true;
+        return false;
+      }
+      this.rev = result.rev;
+    } catch (err) {
+      console.error('[AmtaStore] Save failed:', err);
+      this.stale = true;
+      return false;
+    }
+    this.savedItems = new Map(items.map((i) => [i.id, i]));
+    this.unsaved = false;
+    return true;
   }
 
   private load(): StoreSchema {
@@ -471,44 +595,7 @@ class AmtaStore {
         const raw = fs.readFileSync(STORE_FILE, 'utf-8');
         const parsed = JSON.parse(raw) as Partial<StoreSchema>;
         if (parsed && Array.isArray(parsed.items)) {
-          const defSettings = defaultSettings();
-          const normalizedSubs = Array.isArray(parsed.pushSubscriptions)
-            ? parsed.pushSubscriptions
-                .filter((s) => s && typeof s.endpoint === 'string' && s.endpoint.length > 0)
-                .map((s) => normalizePushSubscription(s))
-            : [];
-          return {
-            version: 2,
-            items: parsed.items,
-            settings: {
-              ...defSettings,
-              ...(parsed.settings || {}),
-              workingHours: {
-                ...defSettings.workingHours,
-                ...(parsed.settings?.workingHours || {}),
-              },
-              notifications: {
-                ...defSettings.notifications,
-                ...(parsed.settings?.notifications || {}),
-                channels: {
-                  ...defSettings.notifications.channels,
-                  ...(parsed.settings?.notifications?.channels || {}),
-                },
-              },
-            },
-            notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
-            pushSubscriptions: normalizedSubs,
-            notificationQueue: Array.isArray(parsed.notificationQueue) ? parsed.notificationQueue : [],
-            deadLetterQueue: Array.isArray(parsed.deadLetterQueue) ? parsed.deadLetterQueue : [],
-            deliveryLogs: Array.isArray(parsed.deliveryLogs) ? parsed.deliveryLogs : [],
-            auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
-            swErrors: Array.isArray(parsed.swErrors) ? parsed.swErrors : [],
-            metrics: { ...defaultMetrics(), ...(parsed.metrics || {}) },
-            deliveredReminderKeys: parsed.deliveredReminderKeys || {},
-            purgedItemIds: parsed.purgedItemIds || {},
-            auth: parsed.auth || { passcodeHash: null, createdAt: null },
-            updatedAt: parsed.updatedAt || new Date().toISOString(),
-          };
+          return normalizeStore(parsed);
         }
       }
     } catch (err) {
@@ -520,6 +607,10 @@ class AmtaStore {
   }
 
   private persist(next: StoreSchema): void {
+    if (this.accountId) {
+      this.unsaved = true;
+      return;
+    }
     getDataDir();
     const tmp = `${STORE_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf-8');
@@ -547,6 +638,18 @@ class AmtaStore {
         this.save();
       }
     }
+  }
+
+  updateProfile(changes: Partial<Profile>): Profile {
+    this.data.profile = { ...this.data.profile, ...changes };
+    this.save();
+    return this.data.profile;
+  }
+
+  /** Logs every device out. */
+  endSessions(): void {
+    this.data.auth = { ...this.data.auth, sessionSecret: createAuthState().sessionSecret };
+    this.save();
   }
 
   getAll(): StoreSchema {
@@ -830,6 +933,7 @@ class AmtaStore {
 
   setPasscodeHash(hash: string | null): void {
     this.data.auth = {
+      ...createAuthState(),
       passcodeHash: hash,
       createdAt: hash ? new Date().toISOString() : null,
     };
@@ -837,4 +941,18 @@ class AmtaStore {
   }
 }
 
-export const store = new AmtaStore();
+const localStore = HOSTED ? null : new AmtaStore();
+const currentStore = new AsyncLocalStorage<AmtaStore>();
+
+/** Inside run, and everything it starts, "store" is this account's store. */
+export const withStore = <T>(accountStore: AmtaStore, run: () => T): T => currentStore.run(accountStore, run);
+
+/** The store of whoever the current request belongs to. Throws rather than guess. */
+export const store = new Proxy({} as AmtaStore, {
+  get(_target, key) {
+    const current = currentStore.getStore() ?? localStore;
+    if (!current) throw new Error('No account is selected.');
+    const value = Reflect.get(current, key) as unknown;
+    return typeof value === 'function' ? value.bind(current) : value;
+  },
+});

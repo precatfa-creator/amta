@@ -1,4 +1,4 @@
-import type { AppSettings, NotificationItem, ScheduleItem, SyncOperation } from '../types';
+import type { AppSettings, NotificationItem, Profile, ScheduleItem, SyncOperation } from '../types';
 
 const DB_NAME = 'amta_offline_db';
 const DB_VERSION = 1;
@@ -107,6 +107,39 @@ export async function saveCachedSettings(settings: AppSettings): Promise<void> {
     const db = await openDb();
     const tx = db.transaction(STORE_META, 'readwrite');
     tx.objectStore(STORE_META).put({ key: 'settings', value: settings });
+    await txDone(tx);
+  } catch {}
+}
+
+export async function loadCachedProfile(): Promise<Profile | null> {
+  try {
+    const db = await openDb();
+    const tx = db.transaction(STORE_META, 'readonly');
+    const row = await reqPromise<{ key: string; value: Profile } | undefined>(
+      tx.objectStore(STORE_META).get('profile')
+    );
+    return row?.value || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCachedProfile(profile: Profile): Promise<void> {
+  try {
+    const db = await openDb();
+    const tx = db.transaction(STORE_META, 'readwrite');
+    tx.objectStore(STORE_META).put({ key: 'profile', value: profile });
+    await txDone(tx);
+  } catch {}
+}
+
+/** Removes this device's copy, so the next person to use it does not see it. */
+export async function clearOfflineData(): Promise<void> {
+  try {
+    const db = await openDb();
+    const stores = [STORE_ITEMS, STORE_META, STORE_QUEUE, STORE_NOTIFS];
+    const tx = db.transaction(stores, 'readwrite');
+    for (const name of stores) tx.objectStore(name).clear();
     await txDone(tx);
   } catch {}
 }

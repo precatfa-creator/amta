@@ -23,6 +23,7 @@ import type {
   AppView,
   NotificationItem,
   PushDeviceRecord,
+  Profile,
   ScheduleItem,
   SyncOperation,
 } from './types';
@@ -37,6 +38,9 @@ import {
   enqueueSyncOp,
   getPendingSyncOps,
   loadCachedItems,
+  clearOfflineData,
+  loadCachedProfile,
+  saveCachedProfile,
   loadCachedNotifications,
   loadCachedSettings,
   saveCachedItems,
@@ -46,6 +50,7 @@ import {
 } from './lib/offlineStore';
 import {
   reconcilePushSubscription,
+  unsubscribeDeviceFromPush,
   registerBackgroundSync,
   shareTextContent,
   updateAppBadge,
@@ -66,6 +71,8 @@ import { QuickAddModal } from './components/QuickAddModal';
 import { SearchModal } from './components/SearchModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { LockScreen } from './components/LockScreen';
+import { LoginScreen } from './components/LoginScreen';
+import type { AuthStatus } from './components/SettingsView';
 import {
   CompletionFeedbackModal,
   type FollowUpDraft,
@@ -89,6 +96,9 @@ const FacetListView = lazy(() =>
 );
 const HelpView = lazy(() =>
   import('./components/HelpView').then((m) => ({ default: m.HelpView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
 const TrashView = lazy(() =>
   import('./components/TrashView').then((m) => ({ default: m.TrashView }))
@@ -150,11 +160,13 @@ const TOAST_MS = 5000;
 
 const SYNC_BATCH = 200;
 
+const EMPTY_PROFILE: Profile = { name: '', email: '', phone: '', about: '', photo: null };
+
 export default function App() {
   const isOnline = useOnlineStatus();
 
   const [bootLoading, setBootLoading] = useState(true);
-  const [authStatus, setAuthStatus] = useState({
+  const [authStatus, setAuthStatus] = useState<AuthStatus>({
     protected: false,
     managedByEnv: false,
     authenticated: true,
@@ -163,6 +175,7 @@ export default function App() {
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [devices, setDevices] = useState<PushDeviceRecord[]>([]);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const [vapidPublicKey, setVapidPublicKey] = useState('');
@@ -305,15 +318,15 @@ export default function App() {
       const cachedItems = await loadCachedItems();
       const cachedSettings = await loadCachedSettings();
       const cachedNotifs = await loadCachedNotifications();
+      const cachedProfile = await loadCachedProfile();
       const pendingOps = await getPendingSyncOps();
+      if (cachedProfile) setProfile({ ...EMPTY_PROFILE, ...cachedProfile });
       if (cachedItems.length > 0) setItems(cachedItems);
       if (cachedSettings) setSettings(cachedSettings);
       if (cachedNotifs.length > 0) setNotifications(cachedNotifs);
       setPendingSyncCount(pendingOps.length);
 
-      const auth = await apiFetch<{ protected: boolean; managedByEnv: boolean; authenticated: boolean }>(
-        '/api/auth/status'
-      );
+      const auth = await apiFetch<AuthStatus>('/api/auth/status');
       setAuthStatus(auth);
       if (auth.protected && !auth.authenticated) {
         setBootLoading(false);
@@ -324,6 +337,7 @@ export default function App() {
         items: ScheduleItem[];
         settings: AppSettings;
         notifications: NotificationItem[];
+        profile: Profile;
         devices?: PushDeviceRecord[];
         vapidPublicKey: string;
         aiConfigured: boolean;
@@ -332,6 +346,7 @@ export default function App() {
       setItems(data.items);
       setSettings(data.settings);
       setNotifications(data.notifications);
+      setProfile(data.profile);
       if (Array.isArray(data.devices)) setDevices(data.devices);
       setVapidPublicKey(data.vapidPublicKey);
       setAiConfigured(data.aiConfigured);
@@ -339,6 +354,7 @@ export default function App() {
       await saveCachedItems(data.items);
       await saveCachedSettings(data.settings);
       await saveCachedNotifications(data.notifications);
+      await saveCachedProfile(data.profile);
 
       // Silently reconcile any existing browser push subscription (never prompts)
       void reconcilePushSubscription(data.settings.language);
@@ -364,6 +380,13 @@ export default function App() {
   useEffect(() => {
     void loadBootstrap();
   }, [loadBootstrap]);
+
+  // The server says the session has ended.
+  useEffect(() => {
+    const lock = () => setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+    window.addEventListener('amta-locked', lock);
+    return () => window.removeEventListener('amta-locked', lock);
+  }, []);
 
   // Offline sync replay
   const flushSyncQueue = useCallback(async () => {
@@ -407,6 +430,40 @@ export default function App() {
       void flushSyncQueue();
     }
   }, [isOnline, authStatus.authenticated, flushSyncQueue]);
+
+  // Picks up changes made on another device when the app is opened again.
+  useEffect(() => {
+    if (!authStatus.authenticated) return;
+    let lastRefresh = Date.now();
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      if (Date.now() - lastRefresh < 15_000) return;
+      lastRefresh = Date.now();
+      if ((await getPendingSyncOps()).length > 0) {
+        await flushSyncQueue();
+        return;
+      }
+      try {
+        const data = await apiFetch<{
+          items: ScheduleItem[];
+          settings: AppSettings;
+          notifications: NotificationItem[];
+          profile: Profile;
+        }>('/api/bootstrap');
+        setProfile(data.profile);
+        setItems(data.items);
+        setSettings(data.settings);
+        setNotifications(data.notifications);
+        await saveCachedItems(data.items);
+        await saveCachedSettings(data.settings);
+        await saveCachedNotifications(data.notifications);
+      } catch {
+        // Offline or locked: what is on screen stays.
+      }
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [authStatus.authenticated, flushSyncQueue]);
 
   // Service worker messages & safe update banner
   useEffect(() => {
@@ -1166,6 +1223,53 @@ export default function App() {
     }
   };
 
+  const handleLogIn = async (email: string, password: string): Promise<void> => {
+    await apiFetch('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    const previous = await loadCachedProfile();
+    if (previous?.email && previous.email.toLowerCase() !== email.trim().toLowerCase()) {
+      await forgetDeviceData();
+    }
+    await loadBootstrap();
+  };
+
+  /** Clears this device's copy of the account, on screen and in storage. */
+  const forgetDeviceData = async (): Promise<void> => {
+    await clearOfflineData();
+    setItems([]);
+    setNotifications([]);
+    setDevices([]);
+    setProfile(EMPTY_PROFILE);
+    setPendingSyncCount(0);
+  };
+
+  const handleLogOut = async (): Promise<void> => {
+    const isAr = lang === 'ar';
+    const unsent = (await getPendingSyncOps()).length;
+    const confirmed = await askConfirm({
+      title: isAr ? 'تسجيل الخروج؟' : 'Log out?',
+      body:
+        unsent > 0
+          ? isAr
+            ? `لم تُرسل بعد تغييرات عددها ${unsent}، وستُفقد إن خرجت الآن.`
+            : `${unsent} changes are not sent yet. They are lost if you log out now.`
+          : isAr
+            ? 'يبقى جدولك محفوظاً في حسابك، ولن تصل التذكيرات إلى هذا الجهاز.'
+            : 'Your schedule stays in your account. This device stops getting reminders.',
+      confirmLabel: isAr ? 'خروج' : 'Log out',
+    });
+    if (!confirmed) return;
+    try {
+      await unsubscribeDeviceFromPush();
+      await apiFetch('/api/auth/logout', { method: 'POST', body: '{}' });
+    } catch {
+      showToast(isAr ? 'تعذّر الخروج. تحقق من الاتصال.' : 'Could not log out. Check your connection.');
+      return;
+    }
+    await forgetDeviceData();
+    setAuthStatus((prev) => ({ ...prev, authenticated: false }));
+    switchView('today');
+  };
+
   const openQuickAdd = (date?: string, time?: string) => {
     setEditingItem(null);
     setPrefillDate(date || selectedDate);
@@ -1195,6 +1299,18 @@ export default function App() {
       <div className="flex min-h-[100dvh] items-center justify-center bg-canvas">
         <AmtaLoader lang={lang} size={128} />
       </div>
+    );
+  }
+
+  if (authStatus.mode === 'account' && !authStatus.authenticated) {
+    return (
+      <LoginScreen
+        lang={lang}
+        onLogIn={handleLogIn}
+        onToggleLanguage={() =>
+          setSettings((prev) => ({ ...prev, language: prev.language === 'en' ? 'ar' : 'en' }))
+        }
+      />
     );
   }
 
@@ -1249,6 +1365,7 @@ export default function App() {
         view={view}
         navGroups={sidebarGroups}
         unreadCount={unreadCount}
+        profile={profile}
         isDark={isDarkEffective}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileSidebarOpen}
@@ -1461,6 +1578,20 @@ export default function App() {
                 items={items}
                 onRestore={handleRestoreItem}
                 onConfirm={askConfirm}
+                onNotify={showToast}
+              />
+            )}
+
+            {view === 'profile' && (
+              <ProfileView
+                lang={lang}
+                profile={profile}
+                hasAccount={authStatus.mode === 'account'}
+                onChange={(next) => {
+                  setProfile(next);
+                  void saveCachedProfile(next);
+                }}
+                onLogOut={() => void handleLogOut()}
                 onNotify={showToast}
               />
             )}

@@ -1,8 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { createRequire } from 'module';
-import type * as WebPushTypes from 'web-push';
+import * as webpush from 'web-push';
 import type { NotificationItem } from '../../src/types.ts';
 import { getOccurrencesForDate } from '../../src/lib/schedule.ts';
 import {
@@ -12,20 +11,12 @@ import {
   timeToMinutes,
   zonedDateTimeToUtcMs,
 } from '../../src/lib/timezone.ts';
+import { HOSTED } from '../database.ts';
 import { getDataDir, store } from '../store.ts';
-import { createOptionalChannelAdapters, InAppAdapter, WebPushAdapter } from './adapters.ts';
+import { createOptionalChannelAdapters, InAppAdapter, WebPushAdapter, type VapidKeys } from './adapters.ts';
 import { broadcastSSE } from './events.ts';
 import { enqueuePushJobsForNotification, processDueQueueJobs } from './queue.ts';
 import { buildPushTopic, isInsideQuietHours } from './validation.ts';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push') as typeof WebPushTypes;
-
-interface VapidKeys {
-  publicKey: string;
-  privateKey: string;
-  subject: string;
-}
 
 let cachedVapid: VapidKeys | null = null;
 let schedulerHandle: NodeJS.Timeout | null = null;
@@ -34,7 +25,7 @@ const inAppAdapter = new InAppAdapter();
 const optionalAdapters = createOptionalChannelAdapters();
 
 function loadOrCreateVapidKeys(): VapidKeys {
-  if (cachedVapid) return cachedVapid;
+  if (cachedVapid && !HOSTED) return cachedVapid;
 
   const envPub = process.env.VAPID_PUBLIC_KEY?.trim();
   const envPriv = process.env.VAPID_PRIVATE_KEY?.trim();
@@ -44,6 +35,15 @@ function loadOrCreateVapidKeys(): VapidKeys {
     cachedVapid = { publicKey: envPub, privateKey: envPriv, subject };
     webpush.setVapidDetails(subject, envPub, envPriv);
     return cachedVapid;
+  }
+
+  if (HOSTED) {
+    const data = store.getAll();
+    if (!data.vapid) {
+      data.vapid = { ...webpush.generateVAPIDKeys(), subject };
+      store.save();
+    }
+    return data.vapid;
   }
 
   const keyFile = path.join(getDataDir(), 'vapid.json');
@@ -78,7 +78,7 @@ function loadOrCreateVapidKeys(): VapidKeys {
 function getWebPushAdapter(): WebPushAdapter {
   loadOrCreateVapidKeys();
   if (!webPushAdapterInstance) {
-    webPushAdapterInstance = new WebPushAdapter(webpush);
+    webPushAdapterInstance = new WebPushAdapter(webpush, loadOrCreateVapidKeys);
   }
   return webPushAdapterInstance;
 }

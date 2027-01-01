@@ -55,9 +55,17 @@ interface SettingsViewProps {
   onTestNotification: () => Promise<void>;
   onShareSummary: () => Promise<void>;
   onBackupImported: () => Promise<void>;
-  authStatus: { protected: boolean; managedByEnv: boolean; authenticated: boolean };
+  authStatus: AuthStatus;
   onPasscodeChanged: (token: string | null, isProtected: boolean) => void;
   onNotifyToast: (msg: string) => void;
+}
+
+/** With "account" people log in by email. Otherwise there may be one shared passcode. */
+export interface AuthStatus {
+  protected: boolean;
+  managedByEnv: boolean;
+  authenticated: boolean;
+  mode?: 'account';
 }
 
 const DEFAULT_REMINDER_OPTIONS = [0, 10, 15, 30, 60, 120, 1440];
@@ -906,49 +914,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Optional Passcode Lock */}
-      <section className="rounded-2xl border border-border-hair bg-surface p-5 sm:p-6 space-y-3">
-        <div className="flex items-center gap-2">
-          {authStatus.protected ? (
-            <ShieldCheck className="h-4 w-4 text-sage" aria-hidden="true" />
-          ) : (
-            <Lock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+      {authStatus.mode !== 'account' && (
+        <section className="rounded-2xl border border-border-hair bg-surface p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            {authStatus.protected ? (
+              <ShieldCheck className="h-4 w-4 text-sage" aria-hidden="true" />
+            ) : (
+              <Lock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+            )}
+            <h2 className="text-sm font-semibold text-ink">{st.securityTitle}</h2>
+          </div>
+          <p className="text-xs text-ink-muted">{st.securityDesc}</p>
+          <p className="text-xs font-medium text-ink">
+            {authStatus.managedByEnv
+              ? st.passcodeEnv
+              : authStatus.protected
+                ? st.passcodeSet
+                : st.passcodeUnset}
+          </p>
+          {!authStatus.managedByEnv && (
+            <form onSubmit={handleSavePasscode} className="flex flex-wrap items-center gap-2 pt-1">
+              <input
+                type="password"
+                value={newPasscode}
+                onChange={(e) => setNewPasscode(e.target.value)}
+                placeholder={st.passcodePlaceholder}
+                aria-label={st.passcodePlaceholder}
+                className="w-full rounded-xl border border-border-hair bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-faint focus:border-sage focus:outline-none sm:w-56"
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-surface-subtle px-3.5 py-2 text-xs font-medium text-ink hover:bg-sage hover:text-white dark:hover:text-brand-ink whitespace-nowrap"
+              >
+                {newPasscode
+                  ? st.setPasscode
+                  : authStatus.protected
+                    ? isAr
+                      ? 'إزالة القفل'
+                      : 'Remove lock'
+                    : st.setPasscode}
+              </button>
+            </form>
           )}
-          <h2 className="text-sm font-semibold text-ink">{st.securityTitle}</h2>
-        </div>
-        <p className="text-xs text-ink-muted">{st.securityDesc}</p>
-        <p className="text-xs font-medium text-ink">
-          {authStatus.managedByEnv
-            ? st.passcodeEnv
-            : authStatus.protected
-              ? st.passcodeSet
-              : st.passcodeUnset}
-        </p>
-        {!authStatus.managedByEnv && (
-          <form onSubmit={handleSavePasscode} className="flex flex-wrap items-center gap-2 pt-1">
-            <input
-              type="password"
-              value={newPasscode}
-              onChange={(e) => setNewPasscode(e.target.value)}
-              placeholder={st.passcodePlaceholder}
-              aria-label={st.passcodePlaceholder}
-              className="w-full rounded-xl border border-border-hair bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-faint focus:border-sage focus:outline-none sm:w-56"
-            />
-            <button
-              type="submit"
-              className="rounded-full bg-surface-subtle px-3.5 py-2 text-xs font-medium text-ink hover:bg-sage hover:text-white dark:hover:text-brand-ink whitespace-nowrap"
-            >
-              {newPasscode
-                ? st.setPasscode
-                : authStatus.protected
-                  ? isAr
-                    ? 'إزالة القفل'
-                    : 'Remove lock'
-                  : st.setPasscode}
-            </button>
-          </form>
-        )}
-        {passcodeMsg && <p className="text-xs text-sage">{passcodeMsg}</p>}
-      </section>
+          {passcodeMsg && <p className="text-xs text-sage">{passcodeMsg}</p>}
+        </section>
+      )}
     </div>
   );
 };
