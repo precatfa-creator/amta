@@ -30,13 +30,14 @@ export const EntryPage: React.FC<EntryPageProps> = ({
   return (
     <div className="flex min-h-[100dvh] flex-col overflow-hidden bg-brand-lilac text-ink dark:bg-canvas">
       <header className="flex h-16 shrink-0 items-center justify-between px-5 md:px-10">
-        <span className="text-base font-semibold tracking-tight">Amta</span>
+        {/* In English the headline is already the name. */}
+        {isAr && <span className="text-base font-semibold tracking-tight">Amta</span>}
         {onToggleLanguage && (
           <button
             type="button"
             onClick={onToggleLanguage}
             lang={isAr ? 'en' : 'ar'}
-            className="rounded-full px-3 py-2 text-sm font-medium transition-colors hover:bg-surface/50"
+            className="ms-auto rounded-full px-3 py-2 text-sm font-medium transition-colors hover:bg-surface/50"
           >
             {isAr ? 'English' : 'العربية'}
           </button>
@@ -63,7 +64,7 @@ export const EntryPage: React.FC<EntryPageProps> = ({
         </svg>
 
         <form onSubmit={onSubmit} className="w-full max-w-sm">
-          <h1 className="text-6xl leading-none font-bold tracking-tight md:text-8xl">{isAr ? 'أمتى؟' : 'When?'}</h1>
+          <h1 className="text-6xl leading-none font-bold tracking-tight md:text-8xl">{isAr ? 'أمتى؟' : 'Amta'}</h1>
           <p className="mt-3 mb-5 text-base md:mb-7 md:mt-5 md:text-lg">{subtitle}</p>
           {children}
         </form>
