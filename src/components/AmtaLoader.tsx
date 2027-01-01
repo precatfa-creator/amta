@@ -1,9 +1,6 @@
 import React from 'react';
-import symbol from '../assets/brand/amta-symbol-purple.svg?raw';
+import { PETALS, PETALS_VIEW_BOX } from '../lib/petals';
 
-/** Read from the logo file, so the loader always matches it. One outline per petal, largest last. */
-const VIEW_BOX = symbol.match(/viewBox="([^"]+)"/)![1];
-const PETALS = symbol.match(/ d="([^"]+)"/)![1].match(/M[^Z]*Z/g)!;
 const PETAL_DELAY_MS = 130;
 
 interface AmtaLoaderProps {
@@ -15,7 +12,7 @@ interface AmtaLoaderProps {
 export const AmtaLoader: React.FC<AmtaLoaderProps> = ({ lang, size = 72 }) => (
   <div role="status" aria-label={lang === 'ar' ? 'جارٍ التحميل…' : 'Loading…'} className="inline-flex">
     <svg
-      viewBox={VIEW_BOX}
+      viewBox={PETALS_VIEW_BOX}
       width={size}
       aria-hidden="true"
       className="overflow-visible fill-brand-purple dark:fill-brand-lilac"

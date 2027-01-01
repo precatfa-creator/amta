@@ -5,6 +5,7 @@ import { apiFetch } from '../lib/api';
 import { makeProfilePhoto } from '../lib/photo';
 import { Avatar } from './Avatar';
 import { translateLoginError } from './LoginScreen';
+import { PrivatePasswordInput } from './PrivatePasswordInput';
 
 interface ProfileViewProps {
   lang: Language;
@@ -193,17 +194,24 @@ const PasswordForm: React.FC<Pick<ProfileViewProps, 'lang' | 'onNotify'>> = ({ l
   const isAr = lang === 'ar';
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [repeated, setRepeated] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Nothing typed can be seen, so a typing mistake would lock the person out.
+    if (next !== repeated) {
+      setError(isAr ? 'كلمتا المرور الجديدتان غير متطابقتين.' : 'The new passwords do not match.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
       await apiFetch('/api/auth/password', { method: 'POST', body: JSON.stringify({ current, next }) });
       setCurrent('');
       setNext('');
+      setRepeated('');
       onNotify(isAr ? 'تغيّرت كلمة المرور، وسُجّل الخروج من الأجهزة الأخرى' : 'Password changed. Other devices are logged out.');
     } catch (err) {
       const message = (err as Error).message;
@@ -223,25 +231,33 @@ const PasswordForm: React.FC<Pick<ProfileViewProps, 'lang' | 'onNotify'>> = ({ l
     <form onSubmit={submit} className={`${CARD} space-y-4`}>
       <h2 className="font-title text-base font-semibold text-ink">{isAr ? 'تغيير كلمة المرور' : 'Change password'}</h2>
       <Field label={isAr ? 'كلمة المرور الحالية' : 'Current password'}>
-        <input
-          type="password"
+        <PrivatePasswordInput
+          lang={lang}
           required
-          dir="ltr"
           autoComplete="current-password"
           value={current}
-          onChange={(e) => setCurrent(e.target.value)}
+          onChange={setCurrent}
           className={FIELD}
         />
       </Field>
       <Field label={isAr ? 'كلمة المرور الجديدة (8 أحرف على الأقل)' : 'New password (at least 8 characters)'}>
-        <input
-          type="password"
+        <PrivatePasswordInput
+          lang={lang}
           required
           minLength={8}
-          dir="ltr"
           autoComplete="new-password"
           value={next}
-          onChange={(e) => setNext(e.target.value)}
+          onChange={setNext}
+          className={FIELD}
+        />
+      </Field>
+      <Field label={isAr ? 'أعد كتابة كلمة المرور الجديدة' : 'New password again'}>
+        <PrivatePasswordInput
+          lang={lang}
+          required
+          autoComplete="new-password"
+          value={repeated}
+          onChange={setRepeated}
           className={FIELD}
         />
       </Field>
@@ -252,7 +268,7 @@ const PasswordForm: React.FC<Pick<ProfileViewProps, 'lang' | 'onNotify'>> = ({ l
       )}
       <button
         type="submit"
-        disabled={saving || !current || !next}
+        disabled={saving || !current || !next || !repeated}
         className="btn-secondary px-5 py-2.5 text-sm font-medium disabled:opacity-50"
       >
         {isAr ? 'تغيير' : 'Change'}
