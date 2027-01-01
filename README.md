@@ -23,7 +23,7 @@
 
 ## Features
 
-|  |  |
+| Feature | What you get |
 | --- | --- |
 | 🌅 **Your day as an arc** | Drag along it to see what is happening at any moment, next to a live countdown. |
 | ✍️ **Plain-language Quick Add** | `Meeting with Ahmed tomorrow at 12 PM` becomes a title, date, time, person and type. Overlaps are flagged before you save. |
