@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Language } from '../types';
-import { ENTRY_FIELD, EntryError, EntryPage } from './EntryPage';
+import { ENTRY_FIELD, EntryFields, EntryPage } from './EntryPage';
 import { PrivatePasswordInput } from './PrivatePasswordInput';
 
 interface LoginScreenProps {
@@ -66,39 +66,47 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ lang, onLogIn, onToggl
       onToggleLanguage={onToggleLanguage}
       onSubmit={submit}
     >
-      <label className="block">
-        <span className="mb-2 block text-sm font-medium">{isAr ? 'البريد الإلكتروني' : 'Email'}</span>
-        <input
-          type="email"
-          name="email"
-          required
-          dir="ltr"
-          autoComplete="username"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className={ENTRY_FIELD}
-        />
-      </label>
-      <label className="mt-4 block">
-        <span className="mb-2 block text-sm font-medium">{isAr ? 'كلمة المرور' : 'Password'}</span>
-        <PrivatePasswordInput
-          lang={lang}
-          name="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={setPassword}
-          className={ENTRY_FIELD}
-        />
-      </label>
-      {error && <EntryError>{error}</EntryError>}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="btn-primary mt-6 w-full px-4 py-3.5 text-base font-semibold"
+      <EntryFields
+        lang={lang}
+        submitLabel={submitting ? (isAr ? 'جارٍ الدخول…' : 'Logging in…') : isAr ? 'تسجيل الدخول' : 'Log in'}
+        error={error}
+        busy={submitting}
+        labelled
       >
-        {submitting ? (isAr ? 'جارٍ الدخول…' : 'Logging in…') : isAr ? 'تسجيل الدخول' : 'Log in'}
-      </button>
+        <label className="block">
+          <span className="mb-2 block text-sm font-medium keyboard:mb-1">{isAr ? 'البريد الإلكتروني' : 'Email'}</span>
+          <input
+            type="email"
+            name="email"
+            required
+            dir="ltr"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint={password ? 'go' : 'next'}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || password) return;
+              e.preventDefault();
+              e.currentTarget.form?.querySelector<HTMLInputElement>('[name=password]')?.focus();
+            }}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={ENTRY_FIELD}
+          />
+        </label>
+        <label className="mt-4 block keyboard:mt-3">
+          <span className="mb-2 block text-sm font-medium keyboard:mb-1">{isAr ? 'كلمة المرور' : 'Password'}</span>
+          <PrivatePasswordInput
+            lang={lang}
+            name="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={setPassword}
+            className={ENTRY_FIELD}
+          />
+        </label>
+      </EntryFields>
     </EntryPage>
   );
 };

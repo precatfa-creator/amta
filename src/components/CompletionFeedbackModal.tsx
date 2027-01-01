@@ -160,7 +160,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
 
   return (
     <div
-      className="animate-amta-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="above-keyboard animate-amta-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'ملاحظات الإنجاز' : 'Completion feedback'}

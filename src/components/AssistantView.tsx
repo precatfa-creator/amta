@@ -929,9 +929,13 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   const suggestionIcons = [Calendar, Clock, Users, Search, CheckCheck, RefreshCw];
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-52px-4.75rem-12px-env(safe-area-inset-bottom))] min-h-[380px] max-w-4xl flex-col md:h-[calc(100dvh-3rem)]">
+    <div
+      className="mx-auto flex h-[calc(100dvh-52px-4.75rem-12px-env(safe-area-inset-bottom))] min-h-[380px] max-w-4xl flex-col md:h-[calc(100dvh-3rem)] keyboard:h-[calc(100dvh-var(--amta-covered)-52px-1.25rem)] keyboard:min-h-0"
+      // A reload would lose the chat.
+      data-keep-page={messages.length > 0 || undefined}
+    >
       {/* Header */}
-      <div className="shrink-0 pb-3 sm:pb-4">
+      <div className="shrink-0 pb-3 sm:pb-4 keyboard:hidden">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
@@ -1228,7 +1232,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       )}
 
       {/* One-tap shortcuts, next to where the thumb already is */}
-      <div className="no-scrollbar mt-2.5 flex shrink-0 items-center gap-2 overflow-x-auto sm:mt-3">
+      <div className="no-scrollbar mt-2.5 flex shrink-0 items-center gap-2 overflow-x-auto sm:mt-3 keyboard:hidden">
         {QUICK_COMMANDS.map(({ command, icon: Icon }) => (
           <button
             key={command}

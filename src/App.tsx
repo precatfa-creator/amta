@@ -16,7 +16,6 @@ import {
   Settings,
   Sunrise,
   WifiOff,
-  RefreshCw,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -202,25 +201,6 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [completedItemFeedback, setCompletedItemFeedback] = useState<ScheduleItem | null>(null);
   const [toast, setToast] = useState<{ id: number; message: string; onUndo?: () => void } | null>(null);
-  const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
-  const waitingWorkerRef = useRef<ServiceWorker | null>(null);
-
-  const applySwUpdate = useCallback(() => {
-    const reload = () => window.location.reload();
-    if (!waitingWorkerRef.current) return reload();
-    // Reloading before the new version has taken over would show the old one again.
-    navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
-    waitingWorkerRef.current.postMessage({ type: 'SKIP_WAITING' });
-  }, []);
-
-  // The update button is inside the app, so the login page updates itself unless someone is typing.
-  const isLocked = authStatus.protected && !authStatus.authenticated;
-  useEffect(() => {
-    if (!swUpdateAvailable || !isLocked) return;
-    const isTyping = Array.from(document.querySelectorAll('input')).some((input) => input.value !== '');
-    if (!isTyping) applySwUpdate();
-  }, [swUpdateAvailable, isLocked, applySwUpdate]);
-
   const [confirmation, setConfirmation] = useState<
     (ConfirmRequest & { resolve: (confirmed: boolean) => void }) | null
   >(null);
@@ -519,25 +499,6 @@ export default function App() {
       }
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
-
-    navigator.serviceWorker.ready
-      .then((reg) => {
-        if (reg.waiting) {
-          waitingWorkerRef.current = reg.waiting;
-          setSwUpdateAvailable(true);
-        }
-        reg.addEventListener('updatefound', () => {
-          const newWorker = reg.installing;
-          if (!newWorker) return;
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              waitingWorkerRef.current = newWorker;
-              setSwUpdateAvailable(true);
-            }
-          });
-        });
-      })
-      .catch(() => {});
 
     return () => {
       navigator.serviceWorker.removeEventListener('message', onMessage);
@@ -1440,21 +1401,6 @@ export default function App() {
           </div>
         </header>
 
-        {/* Safe PWA update banner (deferred while editing an item so work is never lost) */}
-        {swUpdateAvailable && !quickAddOpen && (
-          <div className="flex items-center justify-between gap-3 border-b border-sage/20 bg-sage-soft px-4 py-2 text-xs text-sage">
-            <span>{t.actions.updateApp}</span>
-            <button
-              type="button"
-              onClick={applySwUpdate}
-              className="btn-primary flex items-center gap-1 px-2.5 py-1 font-medium"
-            >
-              <RefreshCw className="h-3 w-3" />
-              <span>{t.actions.apply}</span>
-            </button>
-          </div>
-        )}
-
         {/* Offline Banner (only rendered when offline) */}
         {!isOnline && (
           <div className="flex items-center justify-center gap-2 border-b border-amber-warm/25 bg-amber-soft px-4 py-2 text-xs text-amber-warm">
@@ -1472,7 +1418,7 @@ export default function App() {
           }}
           className={`flex-1 px-4 sm:px-6 md:px-10 ${
             view === 'assistant' || view === 'calendar'
-              ? 'pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:py-6'
+              ? 'pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:py-6 keyboard:pb-2'
               : 'pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:py-8'
           }`}
         >
@@ -1649,7 +1595,7 @@ export default function App() {
       {/* Mobile Bottom Tab Bar (64px — total sticky 52+64 = 116px < 14% of 844px) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-40 grid min-h-16 grid-cols-5 items-stretch border-t border-border-hair bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 grid min-h-16 grid-cols-5 items-stretch border-t border-border-hair bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden keyboard:hidden"
       >
         {mobileTabs.map((item) => {
           const Icon = item.icon;
@@ -1761,7 +1707,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6 keyboard:bottom-[calc(var(--amta-covered)+1rem)]"
         >
           <div
             key={toast.id}

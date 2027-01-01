@@ -127,7 +127,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-[1px]"
+      className="above-keyboard fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-label={t.notifications.title}

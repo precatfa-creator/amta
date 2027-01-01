@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+/* Small phones, such as iPhone SE. */
+@custom-variant short (@media (width < 48rem) and (height < 42rem));
+/* The on-screen keyboard is open. See src/lib/keyboard.ts. */
+@custom-variant keyboard (&:where([data-keyboard], [data-keyboard] *));
 
 /* "Amta Numerals" and "Amta Title" come from src/assets/fonts, which is not in Git because
    its font has no license for publishing. Without it, the next font in each list is used. */
@@ -222,6 +226,45 @@ html[lang="ar"].dark body {
       background-color: var(--amta-sage);
       color: var(--amta-on-sage);
     }
+  }
+}
+
+/* Windows pinned to the screen edges end where the on-screen keyboard starts. */
+[data-keyboard] .above-keyboard {
+  top: var(--amta-above);
+  bottom: var(--amta-covered);
+  padding-block: 0;
+
+  > * {
+    max-height: 100%;
+  }
+}
+
+[data-keyboard] :is(input, textarea) {
+  scroll-margin-block: 4.5rem 1.5rem;
+}
+
+@media (pointer: coarse) {
+  /* iPhone zooms into the page when a field has smaller text than this. */
+  :is(input, textarea):not(.text-base) {
+    font-size: 1rem;
+  }
+
+  /* Comfortable to hit with a thumb. */
+  button:is(.py-1, .py-1\.5, .py-2) {
+    min-height: 2.5rem;
+  }
+
+  button.h-8.w-8 {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
+/* On phones the form is a sheet that rises from the bottom edge. */
+@media (width < 48rem) {
+  .entry-sheet {
+    animation: amta-sheet-up 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 

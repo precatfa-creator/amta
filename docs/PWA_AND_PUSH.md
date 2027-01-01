@@ -65,7 +65,7 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
 - **Lock-Screen Privacy Mode**: Optional `hideSensitivePreviews` masks event titles and locations on lock screens, sending only a generic reminder notice.
 - **Honest Delivery Status**: Distinguishes `queued`, `sent` (in-app), `accepted` (accepted by push service HTTP 2xx — does *not* guarantee OS display), `opened`, `acknowledged`, `failed`, and `skipped`.
 - **Audit Logs**: Auth events, push subscribe/remove actions, and backup imports are recorded in bounded audit logs.
-- **Safe SW Updates**: Prompts before reloading and defers the banner while `QuickAddModal` is open so unsaved edits are never lost.
+- **Automatic updates** (`src/lib/appUpdate.ts`): Open apps look for a new version every minute and whenever they return to the screen, then switch to it by themselves. The switch waits while text is typed, a window is open, or a chat is on screen, so nothing is lost.
 - **Transitive Dependency Note**: Build-time dev tooling (`vite-plugin-pwa > workbox-build > glob/minimatch`) may report build-time advisories in package audits; they are not shipped to runtime paths.
 
 ## 4. Browser Compatibility Matrix

@@ -196,7 +196,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           disabled={!isPhone}
           aria-expanded={isPhone ? showOverdue : undefined}
           onClick={() => setShowOverdue((shown) => !shown)}
-          className="flex w-full items-center gap-2 disabled:cursor-default"
+          className="relative flex w-full items-center gap-2 before:absolute before:-inset-3 disabled:cursor-default"
         >
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
           <span>

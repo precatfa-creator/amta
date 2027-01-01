@@ -349,7 +349,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="above-keyboard fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={isEdit ? qt.editTitle : qt.title}
@@ -454,7 +454,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                       setUnscheduled(false);
                       setDate(zonedToday);
                     }}
-                    className={`transition-colors ${!unscheduled && date === zonedToday ? 'font-semibold text-sage' : 'text-ink-muted hover:text-ink'}`}
+                    className={`-my-2 py-2 transition-colors ${!unscheduled && date === zonedToday ? 'font-semibold text-sage' : 'text-ink-muted hover:text-ink'}`}
                   >
                     {t.actions.today}
                   </button>
@@ -464,7 +464,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                       setUnscheduled(false);
                       setDate(zonedTomorrow);
                     }}
-                    className={`transition-colors ${!unscheduled && date === zonedTomorrow ? 'font-semibold text-sage' : 'text-ink-muted hover:text-ink'}`}
+                    className={`-my-2 py-2 transition-colors ${!unscheduled && date === zonedTomorrow ? 'font-semibold text-sage' : 'text-ink-muted hover:text-ink'}`}
                   >
                     {t.actions.tomorrow}
                   </button>
@@ -660,7 +660,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             <button
               type="button"
               onClick={() => setShowMore((s) => !s)}
-              className="flex w-full items-center justify-between border-t border-border-hair pt-3 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+              className="flex w-full items-center justify-between border-t border-border-hair pt-3 pb-3 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
             >
               <span>{showMore ? qt.lessDetails : qt.moreDetails}</span>
               {showMore ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}

@@ -71,7 +71,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 p-4 pt-8 backdrop-blur-[2px] sm:pt-24"
+      className="above-keyboard fixed inset-0 z-50 flex items-start justify-center bg-black/35 p-4 pt-8 backdrop-blur-[2px] sm:pt-24"
       role="dialog"
       aria-modal="true"
       aria-label={t.actions.search}

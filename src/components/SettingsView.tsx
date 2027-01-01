@@ -758,7 +758,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             type="button"
             onClick={() => setDiagOpen((o) => !o)}
             aria-expanded={diagOpen}
-            className="flex w-full items-center justify-between text-xs font-medium text-ink-muted hover:text-ink"
+            className="-my-2 flex w-full items-center justify-between py-2 text-xs font-medium text-ink-muted hover:text-ink"
           >
             <span className="flex items-center gap-1.5">
               <Activity className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
@@ -856,7 +856,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => void handleRequestPersist()}
-                className="text-xs font-medium text-sage hover:underline"
+                className="-my-2 py-2 text-xs font-medium text-sage hover:underline"
               >
                 {isAr ? 'طلب تخزين دائم' : 'Keep offline data'}
               </button>

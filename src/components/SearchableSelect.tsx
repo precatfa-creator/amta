@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import type { Language } from '../types';
+import { visibleBottom } from '../lib/keyboard';
 
 export interface SearchableOption {
   value: string;
@@ -109,9 +110,13 @@ export function SearchableSelect({
     const trigger = triggerRef.current;
     if (!trigger) return;
 
-    const rect = trigger.getBoundingClientRect();
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vh = visibleBottom();
+    // Typing in the menu opens the phone keyboard, which can push the button behind it.
+    if (trigger.getBoundingClientRect().bottom > vh && panelRef.current?.contains(document.activeElement)) {
+      trigger.scrollIntoView({ block: 'start' });
+    }
+    const rect = trigger.getBoundingClientRect();
 
     if (rect.bottom < 0 || rect.top > vh) {
       setOpen(false);
@@ -136,7 +141,7 @@ export function SearchableSelect({
     setPos(
       placeAbove
         ? {
-            bottom: vh - rect.top + MENU_GAP,
+            bottom: window.innerHeight - rect.top + MENU_GAP,
             left,
             width,
             listMaxHeight,

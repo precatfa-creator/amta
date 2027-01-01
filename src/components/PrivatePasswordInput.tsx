@@ -65,6 +65,7 @@ export const PrivatePasswordInput: React.FC<PrivatePasswordInputProps> = ({
       <input
         {...inputProps}
         type="password"
+        enterKeyHint="go"
         dir="ltr"
         value={value}
         onChange={(e) => handleChange(e.target.value)}

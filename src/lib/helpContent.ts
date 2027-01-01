@@ -376,6 +376,10 @@ export const HELP_TOPICS: HelpTopic[] = [
           body: 'Press Install app in the sidebar when it appears. On iPhone and iPad, use Share, then Add to Home Screen.',
         },
         {
+          heading: 'Updates',
+          body: 'Amta updates itself. If you are typing or have a window open, it waits until you finish.',
+        },
+        {
           heading: 'Without internet',
           bullets: [
             'You can view, add, edit, and complete items.',

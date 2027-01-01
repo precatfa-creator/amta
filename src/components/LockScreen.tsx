@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { Language } from '../types';
 import { translations } from '../lib/i18n';
-import { ENTRY_FIELD, EntryError, EntryPage } from './EntryPage';
+import { ENTRY_FIELD, EntryFields, EntryPage } from './EntryPage';
 import { PrivatePasswordInput } from './PrivatePasswordInput';
 
 interface LockScreenProps {
@@ -35,22 +35,16 @@ export const LockScreen: React.FC<LockScreenProps> = ({ lang, onUnlock }) => {
       busy={submitting}
       onSubmit={handleSubmit}
     >
-      <PrivatePasswordInput
-        lang={lang}
-        autoFocus
-        value={passcode}
-        onChange={setPasscode}
-        aria-label={t.auth.placeholder}
-        className={ENTRY_FIELD}
-      />
-      {error && <EntryError>{error}</EntryError>}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="btn-primary mt-6 w-full px-4 py-3.5 text-base font-semibold"
-      >
-        {t.auth.submit}
-      </button>
+      <EntryFields lang={lang} submitLabel={t.auth.submit} error={error} busy={submitting}>
+        <PrivatePasswordInput
+          lang={lang}
+          autoFocus
+          value={passcode}
+          onChange={setPasscode}
+          aria-label={t.auth.placeholder}
+          className={ENTRY_FIELD}
+        />
+      </EntryFields>
     </EntryPage>
   );
 };

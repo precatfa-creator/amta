@@ -280,13 +280,13 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
       {open &&
         createPortal(
           isPhone ? (
-            <div className="animate-amta-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-black/35 backdrop-blur-[2px]">
+            <div className="above-keyboard animate-amta-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-black/35 backdrop-blur-[2px]">
               <div
                 ref={panelRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={ariaLabel}
-                className="animate-amta-sheet w-full max-w-md rounded-t-3xl border border-border-hair bg-surface-elevated px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+                className="animate-amta-sheet w-full max-w-md overflow-y-auto rounded-t-3xl border border-border-hair bg-surface-elevated px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
               >
                 <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-hair" aria-hidden="true" />
                 {content}
