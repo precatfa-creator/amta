@@ -205,6 +205,22 @@ export default function App() {
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
 
+  const applySwUpdate = useCallback(() => {
+    const reload = () => window.location.reload();
+    if (!waitingWorkerRef.current) return reload();
+    // Reloading before the new version has taken over would show the old one again.
+    navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+    waitingWorkerRef.current.postMessage({ type: 'SKIP_WAITING' });
+  }, []);
+
+  // The update button is inside the app, so the login page updates itself unless someone is typing.
+  const isLocked = authStatus.protected && !authStatus.authenticated;
+  useEffect(() => {
+    if (!swUpdateAvailable || !isLocked) return;
+    const isTyping = Array.from(document.querySelectorAll('input')).some((input) => input.value !== '');
+    if (!isTyping) applySwUpdate();
+  }, [swUpdateAvailable, isLocked, applySwUpdate]);
+
   const [confirmation, setConfirmation] = useState<
     (ConfirmRequest & { resolve: (confirmed: boolean) => void }) | null
   >(null);
@@ -1284,12 +1300,6 @@ export default function App() {
     setQuickAddOpen(true);
   };
 
-  const applySwUpdate = () => {
-    if (waitingWorkerRef.current) {
-      waitingWorkerRef.current.postMessage({ type: 'SKIP_WAITING' });
-    }
-    window.location.reload();
-  };
 
   const lang = settings.language;
   const t = translations[lang];
