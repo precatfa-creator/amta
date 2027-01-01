@@ -25,14 +25,14 @@
 
 <div align="center">
 
-<img width="335" src="docs/images/features/arc.png" alt="Your day as an arc. Drag along it to look at any moment.">
-<img width="335" src="docs/images/features/quick-add.png" alt="Plain-language Quick Add. Meeting with Ahmed tomorrow at 12 PM becomes a type, person, date and time.">
-<img width="335" src="docs/images/features/calendar.png" alt="A calendar you can grab. Day, week, month and agenda views.">
-<img width="335" src="docs/images/features/assistant.png" alt="Ask when you are free. Common questions need no AI at all.">
-<img width="335" src="docs/images/features/reminders.png" alt="Reminders that reach you, even with the app closed, and stay quiet at night.">
-<img width="335" src="docs/images/features/offline.png" alt="Works without internet. Changes sync when you are back.">
-<img width="335" src="docs/images/features/languages.png" alt="English and Arabic. Fully right to left, in light and dark.">
-<img width="335" src="docs/images/features/safety.png" alt="Hard to lose things. Undo, a 3-day Trash and backups.">
+<img width="405" src="docs/images/features/arc.webp" alt="Your day as an arc. Drag along it to look at any moment.">
+<img width="405" src="docs/images/features/quick-add.webp" alt="Plain-language Quick Add. Meeting with Ahmed tomorrow at 12 PM becomes a type, person, date and time.">
+<img width="405" src="docs/images/features/calendar.webp" alt="A calendar you can grab. Day, week, month and agenda views.">
+<img width="405" src="docs/images/features/assistant.webp" alt="Ask when you are free. Common questions need no AI at all.">
+<img width="405" src="docs/images/features/reminders.webp" alt="Reminders that reach you, even with the app closed, and stay quiet at night.">
+<img width="405" src="docs/images/features/offline.webp" alt="Works without internet. Changes sync when you are back.">
+<img width="405" src="docs/images/features/languages.webp" alt="English and Arabic. Fully right to left, in light and dark.">
+<img width="405" src="docs/images/features/safety.webp" alt="Hard to lose things. Undo, a 3-day Trash and backups.">
 
 </div>
 
