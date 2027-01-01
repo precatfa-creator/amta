@@ -23,16 +23,20 @@
 
 ## Features
 
-| Feature | What you get |
-| --- | --- |
-| 🌅 **Your day as an arc** | Drag along it to see what is happening at any moment, next to a live countdown. |
-| ✍️ **Plain-language Quick Add** | `Meeting with Ahmed tomorrow at 12 PM` becomes a title, date, time, person and type. Overlaps are flagged before you save. |
-| 🗓️ **Calendar** | Day, week, month and agenda. Drag to reschedule, pull the edge to change the length. |
-| 💬 **Assistant** | Common questions are answered from your schedule without any AI. Add a Gemini key to ask anything else. |
-| 🔔 **Reminders** | Web Push that arrives with the app closed, with quiet hours, snooze and private lock-screen previews. |
-| 📴 **Works offline** | View, add, edit and complete without internet. Changes sync when you are back. |
-| 🌍 **Two languages** | Full right-to-left Arabic, in light and dark. |
-| 🗑️ **Hard to lose things** | Undo, a 3-day Trash, JSON backup, and `.ics` export for other calendars. |
+<div align="center">
+
+<img width="335" src="docs/images/features/arc.png" alt="Your day as an arc. Drag along it to look at any moment.">
+<img width="335" src="docs/images/features/quick-add.png" alt="Plain-language Quick Add. Meeting with Ahmed tomorrow at 12 PM becomes a type, person, date and time.">
+<img width="335" src="docs/images/features/calendar.png" alt="A calendar you can grab. Day, week, month and agenda views.">
+<img width="335" src="docs/images/features/assistant.png" alt="Ask when you are free. Common questions need no AI at all.">
+<img width="335" src="docs/images/features/reminders.png" alt="Reminders that reach you, even with the app closed, and stay quiet at night.">
+<img width="335" src="docs/images/features/offline.png" alt="Works without internet. Changes sync when you are back.">
+<img width="335" src="docs/images/features/languages.png" alt="English and Arabic. Fully right to left, in light and dark.">
+<img width="335" src="docs/images/features/safety.png" alt="Hard to lose things. Undo, a 3-day Trash and backups.">
+
+</div>
+
+**And the small things:** overlap warnings, repeating items, drag to change the length, snooze, quiet hours, private lock-screen previews, JSON backup, and `.ics` export for other calendars.
 
 ## A look inside
 
