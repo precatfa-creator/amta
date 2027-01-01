@@ -581,6 +581,30 @@ class AmtaStore {
 
   updateSettings(partial: Partial<AppSettings>): AppSettings {
     const current = this.data.settings;
+    const cleanList = (arr: unknown, fallback?: string[]): string[] => {
+      if (!Array.isArray(arr)) return Array.isArray(fallback) ? fallback : [];
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const entry of arr) {
+        if (typeof entry !== 'string') continue;
+        const trimmed = entry.trim().slice(0, 48);
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(trimmed);
+        if (out.length >= 50) break;
+      }
+      return out;
+    };
+    const nextCustom = partial.customOptions
+      ? {
+          types: cleanList(partial.customOptions.types, current.customOptions?.types),
+          categories: cleanList(partial.customOptions.categories, current.customOptions?.categories),
+          priorities: cleanList(partial.customOptions.priorities, current.customOptions?.priorities),
+        }
+      : current.customOptions;
+
     this.data.settings = {
       ...current,
       ...partial,
@@ -596,6 +620,7 @@ class AmtaStore {
           ...(partial.notifications?.channels || {}),
         },
       },
+      ...(nextCustom ? { customOptions: nextCustom } : {}),
       updatedAt: new Date().toISOString(),
     };
     this.save();

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  CustomTaxonomyOptions,
   ItemCategory,
   ItemType,
   Language,
@@ -22,10 +23,15 @@ import type {
   ScheduleItem,
 } from '../types';
 import {
-  CATEGORY_STYLE,
   ITEM_CATEGORIES,
+  ITEM_PRIORITIES,
   ITEM_TYPES,
   formatReminderLabel,
+  getCategoryLabel,
+  getCategoryStyle,
+  getPriorityDot,
+  getPriorityLabel,
+  getTypeLabel,
   translations,
 } from '../lib/i18n';
 import { parseNaturalInput } from '../lib/nlp';
@@ -33,14 +39,21 @@ import { findConflictsForDraft } from '../lib/schedule';
 import { addDays, formatDateLabel, formatTimeDisplay, getZonedNow } from '../lib/timezone';
 import { apiFetch } from '../lib/api';
 import { CustomSelect } from './CustomSelect';
+import { CustomDatePicker } from './CustomDatePicker';
+import { CustomCheckbox } from './CustomCheck';
+import { SearchableSelect } from './SearchableSelect';
 
 interface QuickAddModalProps {
   open: boolean;
   onClose: () => void;
   lang: Language;
   timezone: string;
+  weekStartsOn?: 0 | 6 | 1;
   items: ScheduleItem[];
   defaultReminders: number[];
+  customOptions?: CustomTaxonomyOptions;
+  onAddCustomOption?: (field: 'types' | 'categories' | 'priorities', value: string) => void;
+  onRemoveCustomOption?: (field: 'types' | 'categories' | 'priorities', value: string) => void;
   editingItem?: ScheduleItem | null;
   prefillDate?: string | null;
   prefillTime?: string | null;
@@ -58,8 +71,12 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   onClose,
   lang,
   timezone,
+  weekStartsOn = 0,
   items,
   defaultReminders,
+  customOptions,
+  onAddCustomOption,
+  onRemoveCustomOption,
   editingItem,
   prefillDate,
   prefillTime,
@@ -188,7 +205,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     if (parsed.reminders.length > 0) setReminders(parsed.reminders);
     if (parsed.recurrence.frequency !== 'none') setRecurrence(parsed.recurrence.frequency);
 
-    const bits: string[] = [t.types[parsed.type]];
+    const bits: string[] = [getTypeLabel(parsed.type, lang)];
     if (parsed.date) bits.push(formatDateLabel(parsed.date, lang, { weekday: 'short', month: 'short' }));
     if (parsed.startTime) bits.push(formatTimeDisplay(parsed.startTime, lang));
     if (parsed.person) bits.push(parsed.person);
@@ -224,7 +241,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       if (p.recurrence?.frequency) setRecurrence(p.recurrence.frequency);
       setParsedHint(
         [
-          t.types[p.type],
+          getTypeLabel(p.type, lang),
           p.date ? formatDateLabel(p.date, lang, { weekday: 'short', month: 'short' }) : t.tasks.noDate,
           p.startTime ? formatTimeDisplay(p.startTime, lang) : '',
           p.person || '',
@@ -446,26 +463,28 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   >
                     {t.actions.tomorrow}
                   </button>
-                  <label className="flex cursor-pointer items-center gap-1.5 text-ink-muted">
-                    <input
-                      type="checkbox"
-                      checked={unscheduled}
-                      onChange={(e) => setUnscheduled(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded accent-[#1D6F96]"
-                    />
-                    <span>{qt.unscheduledToggle}</span>
-                  </label>
+                  <CustomCheckbox
+                    checked={unscheduled}
+                    onChange={setUnscheduled}
+                    label={qt.unscheduledToggle}
+                    pill
+                  />
                 </div>
               </div>
 
               {!unscheduled && (
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  <input
+                  <CustomDatePicker
                     id="amta-date"
-                    type="date"
                     value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="col-span-2 min-w-0 w-full rounded-xl border border-border-hair bg-surface px-3 py-2 text-sm text-ink tabular-nums focus:border-sage focus:outline-none sm:col-span-1"
+                    onChange={setDate}
+                    lang={lang}
+                    timezone={timezone}
+                    weekStartsOn={weekStartsOn}
+                    ariaLabel={qt.whenLabel}
+                    items={items}
+                    compact
+                    className="col-span-2 min-w-0 w-full sm:col-span-1"
                   />
                   <input
                     id="amta-time"
@@ -477,18 +496,16 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     className="w-full rounded-xl border border-border-hair bg-surface px-3 py-2 text-sm text-ink tabular-nums disabled:opacity-45 focus:border-sage focus:outline-none"
                   />
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-border-hair bg-surface px-3 py-2">
-                    <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={allDay}
-                        onChange={(e) => {
-                          setAllDay(e.target.checked);
-                          if (e.target.checked) setStartTime('');
-                        }}
-                        className="h-3.5 w-3.5 rounded accent-[#1D6F96]"
-                      />
-                      <span>{qt.allDayToggle}</span>
-                    </label>
+                    <CustomCheckbox
+                      checked={allDay}
+                      onChange={(checked) => {
+                        setAllDay(checked);
+                        if (checked) setStartTime('');
+                      }}
+                      label={qt.allDayToggle}
+                      variant="circle"
+                      className="whitespace-nowrap"
+                    />
                     {!allDay && startTime && (
                       <select
                         aria-label={qt.durationLabel}
@@ -520,49 +537,117 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               )}
             </div>
 
-            {/* Primary quick classification row */}
+            {/* Primary quick classification row — searchable & creatable */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="amta-type" className="mb-1 block text-xs font-medium text-ink-muted">
                   {qt.typeLabel}
                 </label>
-                <CustomSelect
+                <SearchableSelect
                   id="amta-type"
                   size="sm"
+                  lang={lang}
                   value={type}
                   onChange={setType}
-                  options={ITEM_TYPES.map((val) => ({ value: val, label: t.types[val] }))}
+                  ariaLabel={qt.typeLabel}
+                  searchPlaceholder={lang === 'ar' ? 'ابحث أو أضف نوعاً...' : 'Search or add type...'}
+                  onCreate={
+                    onAddCustomOption ? (val) => onAddCustomOption('types', val) : undefined
+                  }
+                  onRemoveCustom={
+                    onRemoveCustomOption ? (val) => onRemoveCustomOption('types', val) : undefined
+                  }
+                  options={[
+                    ...ITEM_TYPES.map((val) => ({
+                      value: val,
+                      label: getTypeLabel(val, lang),
+                    })),
+                    ...(customOptions?.types || [])
+                      .filter((v) => !ITEM_TYPES.includes(v as (typeof ITEM_TYPES)[number]))
+                      .map((val) => ({
+                        value: val,
+                        label: val,
+                        isCustom: true,
+                      })),
+                  ]}
                 />
               </div>
               <div>
                 <label htmlFor="amta-category" className="mb-1 block text-xs font-medium text-ink-muted">
                   {qt.categoryLabel}
                 </label>
-                <CustomSelect
+                <SearchableSelect
                   id="amta-category"
                   size="sm"
+                  lang={lang}
                   value={category}
                   onChange={setCategory}
-                  options={ITEM_CATEGORIES.map((val) => ({
-                    value: val,
-                    label: t.categories[val],
-                    dotColor: CATEGORY_STYLE[val].dot,
-                  }))}
+                  ariaLabel={qt.categoryLabel}
+                  searchPlaceholder={
+                    lang === 'ar' ? 'ابحث أو أضف تصنيفاً...' : 'Search or add category...'
+                  }
+                  onCreate={
+                    onAddCustomOption ? (val) => onAddCustomOption('categories', val) : undefined
+                  }
+                  onRemoveCustom={
+                    onRemoveCustomOption
+                      ? (val) => onRemoveCustomOption('categories', val)
+                      : undefined
+                  }
+                  options={[
+                    ...ITEM_CATEGORIES.map((val) => ({
+                      value: val,
+                      label: getCategoryLabel(val, lang),
+                      dotColor: getCategoryStyle(val).dot,
+                    })),
+                    ...(customOptions?.categories || [])
+                      .filter((v) => !ITEM_CATEGORIES.includes(v as (typeof ITEM_CATEGORIES)[number]))
+                      .map((val) => ({
+                        value: val,
+                        label: val,
+                        dotColor: getCategoryStyle(val).dot,
+                        isCustom: true,
+                      })),
+                  ]}
                 />
               </div>
               <div>
                 <label htmlFor="amta-priority" className="mb-1 block text-xs font-medium text-ink-muted">
                   {qt.priorityLabel}
                 </label>
-                <CustomSelect
+                <SearchableSelect
                   id="amta-priority"
                   size="sm"
+                  lang={lang}
                   value={priority}
                   onChange={setPriority}
-                  options={(['low', 'normal', 'high'] as Priority[]).map((val) => ({
-                    value: val,
-                    label: t.priorities[val],
-                  }))}
+                  ariaLabel={qt.priorityLabel}
+                  searchPlaceholder={
+                    lang === 'ar' ? 'ابحث أو أضف أولوية...' : 'Search or add priority...'
+                  }
+                  onCreate={
+                    onAddCustomOption ? (val) => onAddCustomOption('priorities', val) : undefined
+                  }
+                  onRemoveCustom={
+                    onRemoveCustomOption
+                      ? (val) => onRemoveCustomOption('priorities', val)
+                      : undefined
+                  }
+                  options={[
+                    ...ITEM_PRIORITIES.map((val) => ({
+                      value: val,
+                      label: getPriorityLabel(val, lang),
+                      dotColor: getPriorityDot(val),
+                    })),
+                    ...(customOptions?.priorities || [])
+                      .filter((v) => !ITEM_PRIORITIES.includes(v as (typeof ITEM_PRIORITIES)[number]))
+                      .map((val) => ({
+                        value: val,
+                        label: val,
+                        dotColor: getPriorityDot(val),
+                        isCustom: true,
+                      })),
+                  ]}
                 />
               </div>
             </div>

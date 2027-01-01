@@ -2,7 +2,6 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
-  Check,
   Clock,
   MapPin,
   Plus,
@@ -11,8 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import type { Language, ResolvedOccurrence, ScheduleItem } from '../types';
-import { CATEGORY_STYLE, translations } from '../lib/i18n';
+import { getCategoryStyle, translations } from '../lib/i18n';
 import { formatDateLabel, formatDuration, formatTimeDisplay } from '../lib/timezone';
+import { CompleteButton } from './CompleteButton';
 
 export interface DayPreviewContentProps {
   dateStr: string;
@@ -126,7 +126,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
         ) : (
           <ul className="space-y-1">
             {occurrences.map((occ, idx) => {
-              const cat = CATEGORY_STYLE[occ.item.category];
+              const cat = getCategoryStyle(occ.item.category);
               const done = occ.item.status === 'completed';
               const delayMs = Math.min(idx * 28, 220);
               return (
@@ -137,23 +137,12 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
                     isSheet ? 'px-3 py-2.5' : 'px-2.5 py-2'
                   } ${done ? 'opacity-60' : ''}`}
                 >
-                  <button
-                    type="button"
-                    aria-label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleComplete(occ.item);
-                    }}
-                    className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border transition-all ${
-                      done
-                        ? 'border-sage bg-sage text-white dark:text-[#0D151B]'
-                        : occ.hasConflict
-                          ? 'border-coral/60 hover:border-coral'
-                          : 'border-border-hair bg-surface hover:border-sage'
-                    }`}
-                  >
-                    {done && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-                  </button>
+                  <CompleteButton
+                    done={done}
+                    urgent={occ.hasConflict}
+                    label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
+                    onClick={() => onToggleComplete(occ.item)}
+                  />
 
                   <button
                     type="button"

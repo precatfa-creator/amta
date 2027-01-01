@@ -103,21 +103,14 @@ function requireAuthIfEnabled(req: Request, res: Response, next: NextFunction): 
   res.status(401).json({ error: 'Authentication required', locked: true });
 }
 
+function sanitizeTaxonomy(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim().slice(0, 48);
+  return trimmed || fallback;
+}
+
 function sanitizeItem(raw: Partial<ScheduleItem>, existingId?: string): ScheduleItem {
   const now = new Date().toISOString();
-  const allowedTypes = new Set([
-    'appointment',
-    'meeting',
-    'task',
-    'call',
-    'followup',
-    'deadline',
-    'personal',
-    'commitment',
-    'waiting',
-  ]);
-  const allowedCats = new Set(['work', 'personal', 'family', 'health', 'finance', 'errands']);
-  const allowedPri = new Set(['low', 'normal', 'high']);
   const allowedStatus = new Set(['scheduled', 'completed', 'cancelled']);
   const allowedFreq = new Set(['none', 'daily', 'weekly', 'monthly']);
 
@@ -142,9 +135,9 @@ function sanitizeItem(raw: Partial<ScheduleItem>, existingId?: string): Schedule
   return {
     id: existingId || (typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : crypto.randomUUID()),
     title,
-    type: raw.type && allowedTypes.has(raw.type) ? raw.type : 'task',
-    category: raw.category && allowedCats.has(raw.category) ? raw.category : 'work',
-    priority: raw.priority && allowedPri.has(raw.priority) ? raw.priority : 'normal',
+    type: sanitizeTaxonomy(raw.type, 'task'),
+    category: sanitizeTaxonomy(raw.category, 'work'),
+    priority: sanitizeTaxonomy(raw.priority, 'normal'),
     status,
     date,
     startTime: raw.allDay ? null : startTime,
@@ -194,7 +187,7 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
 
-  // Baseline security headers (omits X-Frame-Options because preview runs inside an iframe)
+  // Baseline security headers (X-Frame-Options/frame-ancestors omitted to allow embedding if needed)
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -313,9 +306,7 @@ async function startServer() {
 
   api.get('/bootstrap', (req, res) => {
     const data = store.getAll();
-    const aiConfigured = Boolean(
-      process.env.GEMINI_API_KEY?.trim() && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-    );
+    const aiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
     const clientDeviceId =
       typeof req.headers['x-amta-device-id'] === 'string'
         ? req.headers['x-amta-device-id'].trim().slice(0, 64)
@@ -809,7 +800,7 @@ async function startServer() {
       const isMissingKey = /GEMINI_API_KEY/i.test(msg);
       res.status(isMissingKey ? 503 : 502).json({
         error: isMissingKey
-          ? 'Assistant is not configured yet. Add GEMINI_API_KEY in Settings > Secrets to enable conversational answers.'
+          ? 'Assistant is not configured yet. Set GEMINI_API_KEY in your server environment to enable conversational answers.'
           : 'Could not reach the assistant right now. Core scheduling remains fully available.',
       });
     }

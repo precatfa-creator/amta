@@ -36,6 +36,7 @@ import {
 } from '../lib/pushClient';
 import { apiFetch } from '../lib/api';
 import { CustomSelect } from './CustomSelect';
+import { ToggleSwitch } from './CustomCheck';
 import { PWAInstallButton } from './PWAInstallButton';
 import { NotificationOnboarding } from './NotificationOnboarding';
 
@@ -432,18 +433,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-sm font-medium text-ink">{st.declarativeLabel}</p>
               <p className="mt-0.5 text-xs text-ink-muted">{st.declarativeDesc}</p>
             </div>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={settings.notifications.useDeclarativeWebPush}
-              onChange={(e) =>
+              onChange={(checked) =>
                 void onUpdateSettings({
                   notifications: {
                     ...settings.notifications,
-                    useDeclarativeWebPush: e.target.checked,
+                    useDeclarativeWebPush: checked,
                   },
                 })
               }
-              className="mt-1 h-4 w-4 shrink-0 rounded accent-[#1D6F96]"
+              className="mt-0.5"
             />
           </label>
 
@@ -458,18 +458,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   : 'Shows a generic "Amta reminder" banner on lock screens to protect private titles.'}
               </p>
             </div>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={Boolean(settings.notifications.hideSensitivePreviews)}
-              onChange={(e) =>
+              onChange={(checked) =>
                 void onUpdateSettings({
                   notifications: {
                     ...settings.notifications,
-                    hideSensitivePreviews: e.target.checked,
+                    hideSensitivePreviews: checked,
                   },
                 })
               }
-              className="mt-1 h-4 w-4 shrink-0 rounded accent-[#1D6F96]"
+              className="mt-0.5"
             />
           </label>
 
@@ -484,18 +483,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   : 'Updates the in-app Notification Center live without popping a duplicate OS banner.'}
               </p>
             </div>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={settings.notifications.suppressPushWhenActive !== false}
-              onChange={(e) =>
+              onChange={(checked) =>
                 void onUpdateSettings({
                   notifications: {
                     ...settings.notifications,
-                    suppressPushWhenActive: e.target.checked,
+                    suppressPushWhenActive: checked,
                   },
                 })
               }
-              className="mt-1 h-4 w-4 shrink-0 rounded accent-[#1D6F96]"
+              className="mt-0.5"
             />
           </label>
         </div>
@@ -606,19 +604,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Morning & evening summaries */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
+              <ToggleSwitch
+                size="sm"
                 checked={settings.notifications.morningSummaryEnabled}
-                onChange={(e) =>
+                onChange={(checked) =>
                   void onUpdateSettings({
                     notifications: {
                       ...settings.notifications,
-                      morningSummaryEnabled: e.target.checked,
+                      morningSummaryEnabled: checked,
                     },
                   })
                 }
-                className="h-3.5 w-3.5 rounded accent-[#1D6F96]"
               />
               <span>{st.morningTime}</span>
             </label>
@@ -639,19 +636,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
+              <ToggleSwitch
+                size="sm"
                 checked={settings.notifications.eveningSummaryEnabled}
-                onChange={(e) =>
+                onChange={(checked) =>
                   void onUpdateSettings({
                     notifications: {
                       ...settings.notifications,
-                      eveningSummaryEnabled: e.target.checked,
+                      eveningSummaryEnabled: checked,
                     },
                   })
                 }
-                className="h-3.5 w-3.5 rounded accent-[#1D6F96]"
               />
               <span>{st.eveningTime}</span>
             </label>
@@ -698,19 +694,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Quiet hours */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-hair pt-4">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
-            <input
-              type="checkbox"
+          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
+            <ToggleSwitch
+              size="sm"
               checked={settings.notifications.quietHoursEnabled}
-              onChange={(e) =>
+              onChange={(checked) =>
                 void onUpdateSettings({
                   notifications: {
                     ...settings.notifications,
-                    quietHoursEnabled: e.target.checked,
+                    quietHoursEnabled: checked,
                   },
                 })
               }
-              className="h-3.5 w-3.5 rounded accent-[#1D6F96]"
             />
             <span>{st.quietHours}</span>
           </label>

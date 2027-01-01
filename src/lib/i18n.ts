@@ -1,6 +1,15 @@
-import type { ItemCategory, ItemType, Language, Priority, RecurrenceFrequency } from '../types';
+import type {
+  BuiltinItemCategory,
+  BuiltinItemType,
+  BuiltinPriority,
+  ItemCategory,
+  ItemType,
+  Language,
+  Priority,
+  RecurrenceFrequency,
+} from '../types';
 
-export const ITEM_TYPES: ItemType[] = [
+export const ITEM_TYPES: BuiltinItemType[] = [
   'appointment',
   'meeting',
   'task',
@@ -12,7 +21,7 @@ export const ITEM_TYPES: ItemType[] = [
   'waiting',
 ];
 
-export const ITEM_CATEGORIES: ItemCategory[] = [
+export const ITEM_CATEGORIES: BuiltinItemCategory[] = [
   'work',
   'personal',
   'family',
@@ -21,10 +30,17 @@ export const ITEM_CATEGORIES: ItemCategory[] = [
   'errands',
 ];
 
-export const CATEGORY_STYLE: Record<
-  ItemCategory,
-  { dot: string; softBg: string; text: string; border: string; hex: string }
-> = {
+export const ITEM_PRIORITIES: BuiltinPriority[] = ['low', 'normal', 'high'];
+
+export interface CategoryStyleToken {
+  dot: string;
+  softBg: string;
+  text: string;
+  border: string;
+  hex: string;
+}
+
+export const CATEGORY_STYLE: Record<BuiltinItemCategory, CategoryStyleToken> = {
   work: {
     dot: 'bg-[#1D6F96] dark:bg-[#5FB8DC]',
     softBg: 'bg-[#E1F1F7] dark:bg-[#162F3D]',
@@ -79,6 +95,11 @@ export const translations = {
       tasks: 'Tasks',
       assistant: 'Assistant',
       settings: 'Settings',
+      help: 'Help',
+      types: 'Types',
+      categories: 'Categories',
+      priorities: 'Priorities',
+      people: 'People',
     },
     actions: {
       quickAdd: 'Quick Add',
@@ -334,6 +355,11 @@ export const translations = {
       tasks: 'المهام',
       assistant: 'المساعد',
       settings: 'الإعدادات',
+      help: 'المساعدة',
+      types: 'النوع',
+      categories: 'التصنيف',
+      priorities: 'الأولوية',
+      people: 'الأشخاص',
     },
     actions: {
       quickAdd: 'إضافة سريعة',
@@ -594,4 +620,50 @@ export function formatReminderLabel(minutes: number, lang: Language): string {
     return lang === 'ar' ? `${hours} ${t.hrBefore}` : `${hours}h before`;
   }
   return lang === 'ar' ? `${minutes} ${t.minsBefore}` : `${minutes}m before`;
+}
+
+const CUSTOM_CATEGORY_PALETTE: CategoryStyleToken[] = [
+  CATEGORY_STYLE.work,
+  CATEGORY_STYLE.personal,
+  CATEGORY_STYLE.health,
+  CATEGORY_STYLE.family,
+  CATEGORY_STYLE.finance,
+  CATEGORY_STYLE.errands,
+];
+
+function hashString(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i++) {
+    h = (h * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+export function getCategoryStyle(category: ItemCategory | string): CategoryStyleToken {
+  if (Object.prototype.hasOwnProperty.call(CATEGORY_STYLE, category)) {
+    return CATEGORY_STYLE[category as BuiltinItemCategory];
+  }
+  return CUSTOM_CATEGORY_PALETTE[hashString(String(category)) % CUSTOM_CATEGORY_PALETTE.length];
+}
+
+export function getTypeLabel(type: ItemType | string, lang: Language): string {
+  const map = translations[lang].types as Record<string, string>;
+  return Object.prototype.hasOwnProperty.call(map, type) ? map[type] : String(type);
+}
+
+export function getCategoryLabel(category: ItemCategory | string, lang: Language): string {
+  const map = translations[lang].categories as Record<string, string>;
+  return Object.prototype.hasOwnProperty.call(map, category) ? map[category] : String(category);
+}
+
+export function getPriorityLabel(priority: Priority | string, lang: Language): string {
+  const map = translations[lang].priorities as Record<string, string>;
+  return Object.prototype.hasOwnProperty.call(map, priority) ? map[priority] : String(priority);
+}
+
+export function getPriorityDot(priority: Priority | string): string {
+  if (priority === 'high') return 'bg-coral';
+  if (priority === 'normal') return 'bg-sage';
+  if (priority === 'low') return 'bg-ink-faint';
+  return getCategoryStyle(String(priority)).dot;
 }

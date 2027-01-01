@@ -1,14 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Check,
+  ArrowLeft,
+  ArrowRight,
   Plus,
   Repeat,
   RotateCcw,
   X,
 } from 'lucide-react';
-import type { AppSettings, ItemCategory, ScheduleItem } from '../types';
-import { CATEGORY_STYLE, ITEM_CATEGORIES, translations } from '../lib/i18n';
+import type { AppSettings, CustomTaxonomyOptions, ScheduleItem } from '../types';
+import { getTypeLabel, translations } from '../lib/i18n';
 import { getOverdueItems } from '../lib/schedule';
+import {
+  LIST_CONFIG,
+  getFacetDot,
+  getFacetLabel,
+  getFacetValues,
+  matchesFacets,
+} from '../lib/facets';
+import type { FacetFilters, ListView } from '../lib/facets';
+import { CompleteButton } from './CompleteButton';
+import { CustomSelect } from './CustomSelect';
 import { formatDateLabel, formatTimeDisplay } from '../lib/timezone';
 
 type TaskFilter =
@@ -23,6 +34,9 @@ type TaskFilter =
 interface TasksViewProps {
   items: ScheduleItem[];
   settings: AppSettings;
+  customOptions: CustomTaxonomyOptions;
+  /** Limits the page to one value of a list, e.g. every item of type "meeting". */
+  scope?: { listView: ListView; value: string; onBack: () => void };
   onOpenQuickAdd: () => void;
   onEditItem: (item: ScheduleItem) => void;
   onToggleComplete: (item: ScheduleItem) => void;
@@ -32,6 +46,8 @@ interface TasksViewProps {
 export const TasksView: React.FC<TasksViewProps> = ({
   items,
   settings,
+  customOptions,
+  scope,
   onOpenQuickAdd,
   onEditItem,
   onToggleComplete,
@@ -42,18 +58,31 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const t = translations[lang];
 
   const [filter, setFilter] = useState<TaskFilter>('all');
-  const [catFilter, setCatFilter] = useState<ItemCategory | 'all'>('all');
+  const [facets, setFacets] = useState<FacetFilters>({});
 
   const overdueIds = useMemo(
     () => new Set(getOverdueItems(items, tz).map((i) => i.id)),
     [items, tz]
   );
 
+  const scopeFacet = scope ? LIST_CONFIG[scope.listView].facet : null;
+  const scopeValue = scope?.value;
+
+  // Scope and dropdown filters apply first, so the tab counts always match the list below them.
+  const inScope = useMemo(
+    () =>
+      items.filter(
+        (i) =>
+          !i.deleted &&
+          matchesFacets(i, facets) &&
+          (scopeFacet === null || matchesFacets(i, { [scopeFacet]: scopeValue }))
+      ),
+    [items, facets, scopeFacet, scopeValue]
+  );
+
   const filtered = useMemo(() => {
-    const active = items.filter((i) => !i.deleted);
-    return active
+    return inScope
       .filter((item) => {
-        if (catFilter !== 'all' && item.category !== catFilter) return false;
         switch (filter) {
           case 'overdue':
             return overdueIds.has(item.id);
@@ -73,26 +102,47 @@ export const TasksView: React.FC<TasksViewProps> = ({
         }
       })
       .sort((a, b) => {
-        const priOrder = { high: 0, normal: 1, low: 2 };
+        const priOrder: Record<string, number> = { high: 0, normal: 1, low: 2 };
         const dateA = a.date || '9999-99-99';
         const dateB = b.date || '9999-99-99';
         if (dateA !== dateB) return dateA.localeCompare(dateB);
-        return priOrder[a.priority] - priOrder[b.priority];
+        return (priOrder[a.priority] ?? 1) - (priOrder[b.priority] ?? 1);
       });
-  }, [items, filter, catFilter, overdueIds]);
+  }, [inScope, filter, overdueIds]);
 
   const counts = useMemo(() => {
-    const open = items.filter((i) => !i.deleted && i.status === 'scheduled');
+    const open = inScope.filter((i) => i.status === 'scheduled');
     return {
       all: open.length,
-      overdue: overdueIds.size,
+      overdue: inScope.filter((i) => overdueIds.has(i.id)).length,
       unscheduled: open.filter((i) => !i.date).length,
       commitments: open.filter((i) => i.type === 'commitment').length,
       waiting: open.filter((i) => i.type === 'waiting').length,
       followups: open.filter((i) => i.type === 'followup' || i.type === 'call').length,
-      completed: items.filter((i) => !i.deleted && (i.status === 'completed' || i.status === 'cancelled')).length,
+      completed: inScope.filter((i) => i.status === 'completed' || i.status === 'cancelled').length,
     };
-  }, [items, overdueIds]);
+  }, [inScope, overdueIds]);
+
+  const dropdowns = (['types', 'categories', 'priorities'] as const)
+    .filter((listView) => listView !== scope?.listView)
+    .map((listView) => {
+      const { facet } = LIST_CONFIG[listView];
+      const title = t.nav[listView];
+      return {
+        facet,
+        title,
+        options: [
+          { value: '', label: lang === 'ar' ? `${title}: الكل` : `All ${title.toLowerCase()}` },
+          ...getFacetValues(listView, items, customOptions).map((value) => ({
+            value,
+            label: getFacetLabel(facet, value, lang),
+            dotColor: getFacetDot(facet, value),
+          })),
+        ],
+      };
+    });
+  const hasFilters = Object.values(facets).some((v) => v !== undefined);
+  const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
 
   const filterTabs: Array<{ key: TaskFilter; label: string; count: number }> = [
     { key: 'all', label: t.tasks.all, count: counts.all },
@@ -108,7 +158,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
     <div className="mx-auto w-full max-w-5xl space-y-6 pb-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t.tasks.title}</h1>
+          {scope && (
+            <button
+              type="button"
+              onClick={scope.onBack}
+              className="mb-1 flex items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-ink"
+            >
+              <BackIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.nav[scope.listView]}</span>
+            </button>
+          )}
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            {scope ? getFacetLabel(LIST_CONFIG[scope.listView].facet, scope.value, lang) : t.tasks.title}
+          </h1>
           <p className="mt-1 text-xs text-ink-muted tabular-nums">
             {counts.all} {t.tasks.all.toLowerCase()} · {counts.overdue} {t.tasks.overdue.toLowerCase()} · {counts.waiting} {t.tasks.waiting.toLowerCase()}
           </p>
@@ -145,28 +207,28 @@ export const TasksView: React.FC<TasksViewProps> = ({
         })}
       </div>
 
-      {/* Optional category filter */}
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs sm:gap-4">
-        <button
-          type="button"
-          onClick={() => setCatFilter('all')}
-          className={`transition-colors ${catFilter === 'all' ? 'font-semibold text-ink underline underline-offset-4' : 'text-ink-muted hover:text-ink'}`}
-        >
-          {lang === 'ar' ? 'جميع التصنيفات' : 'All categories'}
-        </button>
-        {ITEM_CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCatFilter(cat)}
-            className={`flex items-center gap-1.5 transition-colors ${
-              catFilter === cat ? 'font-semibold text-ink underline underline-offset-4' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${CATEGORY_STYLE[cat].dot}`} aria-hidden="true" />
-            <span>{t.categories[cat]}</span>
-          </button>
+      {/* Combinable filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        {dropdowns.map(({ facet, title, options }) => (
+          <CustomSelect
+            key={facet}
+            size="sm"
+            className="w-40"
+            ariaLabel={title}
+            value={facets[facet] ?? ''}
+            onChange={(value) => setFacets((prev) => ({ ...prev, [facet]: value || undefined }))}
+            options={options}
+          />
         ))}
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => setFacets({})}
+            className="px-1 py-1.5 text-xs text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+          >
+            {lang === 'ar' ? 'مسح التصفية' : 'Clear filters'}
+          </button>
+        )}
       </div>
 
       {/* Clean single-elevation task list */}
@@ -188,20 +250,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     isDone || isCancelled ? 'opacity-60' : ''
                   }`}
                 >
-                  <button
-                    type="button"
-                    aria-label={`${isDone ? t.actions.reopen : t.tasks.markDone} "${item.title}"`}
+                  <CompleteButton
+                    done={isDone}
+                    urgent={isOverdue}
+                    label={`${isDone ? t.actions.reopen : t.tasks.markDone} "${item.title}"`}
                     onClick={() => onToggleComplete(item)}
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                      isDone
-                        ? 'border-sage bg-sage text-white dark:text-[#0D151B]'
-                        : isOverdue
-                          ? 'border-coral/60 hover:border-coral'
-                          : 'border-border-hair hover:border-sage'
-                    }`}
-                  >
-                    {isDone && <Check className="h-3 w-3" />}
-                  </button>
+                  />
 
                   <button
                     type="button"
@@ -216,7 +270,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       {item.title}
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                      <span>{t.types[item.type]}</span>
+                      <span>{getTypeLabel(item.type, lang)}</span>
                       <span aria-hidden="true">·</span>
                       <span className={isOverdue ? 'font-medium text-coral' : ''}>
                         {item.date

@@ -7,7 +7,7 @@ import './index.css';
 try {
   registerSW({ immediate: true });
 } catch {
-  // Gracefully ignore in restricted preview frames
+  // Gracefully ignore if service workers are unavailable or blocked
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

@@ -61,7 +61,7 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
 - **SSRF Protection**: `/api/push/subscribe` and `/api/push/reconcile` enforce HTTPS and allowlisted official push service hosts.
 - **Open-Redirect Protection**: Both server (`sanitizeNotificationUrl`) and Service Worker (`sanitizeSameOriginPath`) restrict notification URLs to same-origin relative paths.
 - **Rate Limiting**: Per-IP sliding-window limits protect `/api/auth/login`, `/api/auth/setup`, `/api/push/*`, `/api/notifications/test`, `/api/parse`, and `/api/assistant`.
-- **Security Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy` (omitting `X-Frame-Options` for iframe preview compatibility).
+- **Security Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy` (note: `X-Frame-Options` / `frame-ancestors` is currently omitted).
 - **Lock-Screen Privacy Mode**: Optional `hideSensitivePreviews` masks event titles and locations on lock screens, sending only a generic reminder notice.
 - **Honest Delivery Status**: Distinguishes `queued`, `sent` (in-app), `accepted` (accepted by push service HTTP 2xx — does *not* guarantee OS display), `opened`, `acknowledged`, `failed`, and `skipped`.
 - **Audit Logs**: Auth events, push subscribe/remove actions, and backup imports are recorded in bounded audit logs.

@@ -131,8 +131,8 @@ export function getOccurrencesForDate(
     }
     if (a.startMinutes !== null) return -1;
     if (b.startMinutes !== null) return 1;
-    const priOrder = { high: 0, normal: 1, low: 2 };
-    return priOrder[a.item.priority] - priOrder[b.item.priority];
+    const priOrder: Record<string, number> = { high: 0, normal: 1, low: 2 };
+    return (priOrder[a.item.priority] ?? 1) - (priOrder[b.item.priority] ?? 1);
   });
 
   return occurrences;

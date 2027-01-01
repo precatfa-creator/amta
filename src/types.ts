@@ -1,7 +1,7 @@
 export type Language = 'en' | 'ar';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-export type ItemType =
+export type BuiltinItemType =
   | 'appointment'
   | 'meeting'
   | 'task'
@@ -12,7 +12,9 @@ export type ItemType =
   | 'commitment'
   | 'waiting';
 
-export type ItemCategory =
+export type ItemType = BuiltinItemType | (string & {});
+
+export type BuiltinItemCategory =
   | 'work'
   | 'personal'
   | 'family'
@@ -20,7 +22,17 @@ export type ItemCategory =
   | 'finance'
   | 'errands';
 
-export type Priority = 'low' | 'normal' | 'high';
+export type ItemCategory = BuiltinItemCategory | (string & {});
+
+export type BuiltinPriority = 'low' | 'normal' | 'high';
+
+export type Priority = BuiltinPriority | (string & {});
+
+export interface CustomTaxonomyOptions {
+  types?: string[];
+  categories?: string[];
+  priorities?: string[];
+}
 
 export type ItemStatus = 'scheduled' | 'completed' | 'cancelled';
 
@@ -119,6 +131,7 @@ export interface AppSettings {
   weekStartsOn: 0 | 6 | 1; // 0=Sun, 6=Sat, 1=Mon
   workingHours: WorkingHoursConfig;
   notifications: NotificationPreferences;
+  customOptions?: CustomTaxonomyOptions;
   updatedAt: string;
 }
 
@@ -301,5 +314,5 @@ export interface ChatMessage {
   isError?: boolean;
 }
 
-export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'settings';
+export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help';
 export type CalendarViewMode = 'day' | 'week' | 'month' | 'agenda';

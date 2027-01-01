@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { Language, ScheduleItem } from '../types';
-import { CATEGORY_STYLE, translations } from '../lib/i18n';
+import {
+  getCategoryLabel,
+  getCategoryStyle,
+  getTypeLabel,
+  translations,
+} from '../lib/i18n';
 import { formatDateLabel, formatTimeDisplay } from '../lib/timezone';
 
 interface SearchModalProps {
@@ -48,8 +53,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         i.organization || '',
         i.location || '',
         i.notes || '',
-        t.types[i.type],
-        t.categories[i.category],
+        getTypeLabel(i.type, lang),
+        getCategoryLabel(i.category, lang),
       ]
         .join(' ')
         .toLowerCase();
@@ -116,7 +121,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       </p>
                       <p className="mt-0.5 truncate text-xs text-ink-muted">
                         {[
-                          t.types[item.type],
+                          getTypeLabel(item.type, lang),
                           item.person,
                           item.date ? formatDateLabel(item.date, lang, { weekday: 'short', month: 'short' }) : t.tasks.noDate,
                           item.startTime ? formatTimeDisplay(item.startTime, lang) : '',
@@ -126,7 +131,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       </p>
                     </div>
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${CATEGORY_STYLE[item.category].dot}`}
+                      className={`h-2 w-2 shrink-0 rounded-full ${getCategoryStyle(item.category).dot}`}
                       aria-hidden="true"
                     />
                   </button>

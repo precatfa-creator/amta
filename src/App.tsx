@@ -3,14 +3,17 @@ import {
   Bell,
   Calendar,
   CheckSquare,
-  Globe,
+  Menu,
+  BookOpen,
+  Flag,
+  Shapes,
+  Tag,
+  Users,
   MessageCircle,
-  Moon,
   Plus,
   Search,
   Settings,
-  Sun,
-  CalendarDays,
+  Sunrise,
   WifiOff,
   RefreshCw,
 } from 'lucide-react';
@@ -22,8 +25,8 @@ import type {
   ScheduleItem,
   SyncOperation,
 } from './types';
-import { DEFAULT_TIMEZONE, getZonedNow } from './lib/timezone';
-import { translations } from './lib/i18n';
+import { DEFAULT_TIMEZONE, formatDateLabel, formatTimeDisplay, getZonedNow } from './lib/timezone';
+import { ITEM_CATEGORIES, ITEM_PRIORITIES, ITEM_TYPES, translations } from './lib/i18n';
 import { apiFetch, getClientDeviceId, getSessionToken, setSessionToken } from './lib/api';
 import {
   clearSyncOps,
@@ -44,14 +47,23 @@ import {
   updateAppBadge,
 } from './lib/pushClient';
 import { getOccurrencesForDate } from './lib/schedule';
+import { LIST_CONFIG, getFacetLabel, isListView, renameFacetValue, sameValue } from './lib/facets';
+import type { ListView } from './lib/facets';
+import { buildPath, parseRoute } from './lib/routes';
+import type { Route } from './lib/routes';
 import { useOnlineStatus } from './hooks/usePWAInstall';
 import { AmtaLogo } from './components/AmtaLogo';
+import { Sidebar } from './components/Sidebar';
+import type { SidebarNavItem } from './components/Sidebar';
 import { TodayView } from './components/TodayView';
 import { QuickAddModal } from './components/QuickAddModal';
 import { SearchModal } from './components/SearchModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { LockScreen } from './components/LockScreen';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import {
+  CompletionFeedbackModal,
+  type FollowUpDraft,
+} from './components/CompletionFeedbackModal';
 
 // Code-split secondary views for fast initial startup
 const CalendarView = lazy(() =>
@@ -66,6 +78,22 @@ const AssistantView = lazy(() =>
 const SettingsView = lazy(() =>
   import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
+const FacetListView = lazy(() =>
+  import('./components/FacetListView').then((m) => ({ default: m.FacetListView }))
+);
+const HelpView = lazy(() =>
+  import('./components/HelpView').then((m) => ({ default: m.HelpView }))
+);
+
+const SIDEBAR_STORAGE_KEY = 'amta-sidebar-collapsed';
+
+function loadSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const FALLBACK_SETTINGS: AppSettings = {
   language: 'en',
@@ -117,12 +145,12 @@ export default function App() {
   const [aiConfigured, setAiConfigured] = useState(true);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
-  const [view, setView] = useState<AppView>(() => {
-    const params = new URLSearchParams(window.location.search);
-    const v = params.get('view');
-    if (v === 'calendar' || v === 'tasks' || v === 'assistant' || v === 'settings') return v;
-    return 'today';
-  });
+  const [route, setRoute] = useState<Route>(() =>
+    parseRoute(window.location.pathname, window.location.search)
+  );
+  const { view, param: routeParam } = route;
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(() => getZonedNow(DEFAULT_TIMEZONE).date);
 
   const [quickAddOpen, setQuickAddOpen] = useState(() => {
@@ -134,34 +162,75 @@ export default function App() {
   const [prefillTime, setPrefillTime] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [completedItemFeedback, setCompletedItemFeedback] = useState<ScheduleItem | null>(null);
+  const [toast, setToast] = useState<{ message: string; onUndo?: () => void } | null>(null);
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const showToast = useCallback((message: string, onUndo?: () => void) => {
+    setToast({ message, onUndo });
   }, []);
 
-  // Progressive enhancement: smooth View Transitions API when switching top-level views
-  const switchView = useCallback((nextView: AppView) => {
+  // Progressive enhancement: smooth View Transitions API + History API route syncing
+  const switchView = useCallback((nextView: AppView, param: string | null = null) => {
+    const path = buildPath(nextView, param);
+    if (window.location.pathname !== path) {
+      try {
+        window.history.pushState(null, '', path);
+      } catch {}
+    }
+
+    const apply = () => {
+      setRoute({ view: nextView, param });
+      window.scrollTo({ top: 0 });
+    };
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => unknown;
     };
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (typeof doc.startViewTransition === 'function' && !prefersReduced) {
       try {
-        doc.startViewTransition(() => setView(nextView));
+        doc.startViewTransition(apply);
         return;
       } catch {}
     }
-    setView(nextView);
+    apply();
   }, []);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarCollapsed ? '1' : '0');
+    } catch {}
+  }, [sidebarCollapsed]);
+
+  // Sync route on browser back/forward and set readable page titles
+  useEffect(() => {
+    const handlePop = () => {
+      setRoute(parseRoute(window.location.pathname, window.location.search));
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => window.removeEventListener('popstate', handlePop);
+  }, []);
+
+  useEffect(() => {
+    const { nav, brand } = translations[settings.language];
+    const pageTitle =
+      isListView(view) && routeParam !== null
+        ? getFacetLabel(LIST_CONFIG[view].facet, routeParam, settings.language)
+        : nav[view];
+    document.title = `${pageTitle} — ${brand}`;
+    if (window.location.pathname === '/' || window.location.search.includes('view=')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('view');
+      try {
+        window.history.replaceState(null, '', buildPath(view, routeParam) + url.search + url.hash);
+      } catch {}
+    }
+  }, [view, routeParam, settings.language]);
+
+  useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2800);
+    const id = window.setTimeout(() => setToast(null), toast.onUndo ? 6000 : 2800);
     return () => window.clearTimeout(id);
   }, [toast]);
 
@@ -467,7 +536,7 @@ export default function App() {
     };
   }, [isOnline, authStatus.authenticated, bootLoading, refreshDevices]);
 
-  // Global keyboard shortcuts (Cmd/Ctrl+K for search, Q for Quick Add)
+  // Global keyboard shortcuts (Cmd/Ctrl+K search, Cmd/Ctrl+B sidebar, Q Quick Add)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -480,6 +549,9 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen(true);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setSidebarCollapsed((prev) => !prev);
       } else if (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'q') {
         e.preventDefault();
         setEditingItem(null);
@@ -495,10 +567,10 @@ export default function App() {
   // CRUD handlers (optimistic + offline-queued)
   const handleSaveItem = async (item: ScheduleItem, isEdit: boolean) => {
     const actuallyExists = isEdit && items.some((i) => i.id === item.id);
-    const optimistic = actuallyExists
-      ? items.map((i) => (i.id === item.id ? item : i))
-      : [item, ...items];
-    setItems(optimistic);
+    // Build on the latest state: several saves can run in a row before the next render.
+    setItems((prev) =>
+      actuallyExists ? prev.map((i) => (i.id === item.id ? item : i)) : [item, ...prev]
+    );
     await upsertCachedItem(item);
 
     const queueOp = async () => {
@@ -587,6 +659,64 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     await handleSaveItem(updated, true);
+    if (nextStatus === 'completed') {
+      setCompletedItemFeedback(updated);
+    }
+  };
+
+  const handleSaveCompletionFeedback = async (
+    completed: ScheduleItem,
+    reflectionNote: string | null,
+    followUps: FollowUpDraft[]
+  ) => {
+    const isAr = settings.language === 'ar';
+    const nowIso = new Date().toISOString();
+
+    if (reflectionNote) {
+      const stamp = getZonedNow(settings.timezone).date;
+      const prefix = isAr ? `[ملاحظة إتمام ${stamp}]` : `[Done ${stamp}]`;
+      const nextNotes = completed.notes
+        ? `${completed.notes}\n${prefix} ${reflectionNote}`
+        : `${prefix} ${reflectionNote}`;
+      await handleSaveItem({ ...completed, notes: nextNotes, updatedAt: nowIso }, true);
+    }
+
+    for (const fu of followUps) {
+      const newItem: ScheduleItem = {
+        id:
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `fu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: fu.title,
+        type: fu.type,
+        category: completed.category,
+        priority: completed.priority,
+        status: 'scheduled',
+        date: fu.date,
+        startTime: null,
+        durationMinutes: 0,
+        person: completed.person,
+        organization: completed.organization,
+        notes: isAr
+          ? `متابعة بعد: ${completed.title}`
+          : `Follow-up from: ${completed.title}`,
+        reminders: fu.date ? [0] : [],
+        recurrence: { frequency: 'none', interval: 1 },
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      await handleSaveItem(newItem, false);
+    }
+
+    if (followUps.length > 0) {
+      showToast(
+        isAr
+          ? `تم حفظ الملاحظات وإضافة ${followUps.length} مهام جديدة`
+          : `Saved & added ${followUps.length} follow-up${followUps.length === 1 ? '' : 's'}`
+      );
+    } else if (reflectionNote) {
+      showToast(isAr ? 'تم حفظ ملاحظة الإنجاز' : 'Outcome note saved');
+    }
   };
 
   const handleCancelItem = async (item: ScheduleItem) => {
@@ -598,17 +728,40 @@ export default function App() {
     await handleSaveItem(updated, true);
   };
 
-  const handleReschedule = async (itemId: string, newDate: string, newStartTime: string | null) => {
+  const handleReschedule = async (
+    itemId: string,
+    newDate: string,
+    newStartTime: string | null,
+    newDuration?: number
+  ) => {
     const existing = items.find((i) => i.id === itemId);
     if (!existing) return;
-    const updated: ScheduleItem = {
-      ...existing,
-      date: newDate,
-      startTime: newStartTime !== null ? newStartTime : existing.startTime,
-      allDay: newStartTime === null && !existing.startTime ? existing.allDay : false,
-      updatedAt: new Date().toISOString(),
-    };
-    await handleSaveItem(updated, true);
+    const startTime = newStartTime ?? existing.startTime;
+    await handleSaveItem(
+      {
+        ...existing,
+        date: newDate,
+        startTime,
+        durationMinutes: newDuration ?? existing.durationMinutes,
+        allDay: newStartTime === null && !existing.startTime ? existing.allDay : false,
+        updatedAt: new Date().toISOString(),
+      },
+      true
+    );
+    const isAr = settings.language === 'ar';
+    const when = [
+      formatDateLabel(newDate, settings.language, { weekday: 'short', month: 'short' }),
+      formatTimeDisplay(startTime, settings.language),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const repeats = existing.recurrence.frequency !== 'none';
+    const message = isAr
+      ? `${repeats ? 'نُقلت كل التكرارات إلى' : 'نُقل إلى'} ${when}`
+      : `${repeats ? 'Moved all repeats to' : 'Moved to'} ${when}`;
+    showToast(message, () => {
+      void handleSaveItem({ ...existing, updatedAt: new Date().toISOString() }, true);
+    });
   };
 
   const handleUpdateSettings = async (partial: Partial<AppSettings>) => {
@@ -624,6 +777,15 @@ export default function App() {
           ...(partial.notifications?.channels || {}),
         },
       },
+      customOptions: partial.customOptions
+        ? {
+            types: partial.customOptions.types ?? settings.customOptions?.types ?? [],
+            categories:
+              partial.customOptions.categories ?? settings.customOptions?.categories ?? [],
+            priorities:
+              partial.customOptions.priorities ?? settings.customOptions?.priorities ?? [],
+          }
+        : settings.customOptions,
       updatedAt: new Date().toISOString(),
     };
     setSettings(merged);
@@ -727,6 +889,117 @@ export default function App() {
     } catch {}
   };
 
+  const effectiveCustomOptions = useMemo(() => {
+    const dedupe = (base: string[], builtin: readonly string[], fromItems: string[]) => {
+      const seen = new Set(builtin.map((b) => b.toLowerCase()));
+      const out: string[] = [];
+      for (const raw of [...base, ...fromItems]) {
+        const clean = raw?.trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(clean);
+      }
+      return out;
+    };
+    return {
+      types: dedupe(
+        settings.customOptions?.types || [],
+        ITEM_TYPES,
+        items.filter((i) => !i.deleted).map((i) => i.type)
+      ),
+      categories: dedupe(
+        settings.customOptions?.categories || [],
+        ITEM_CATEGORIES,
+        items.filter((i) => !i.deleted).map((i) => i.category)
+      ),
+      priorities: dedupe(
+        settings.customOptions?.priorities || [],
+        ITEM_PRIORITIES,
+        items.filter((i) => !i.deleted).map((i) => i.priority)
+      ),
+    };
+  }, [settings.customOptions, items]);
+
+  const handleAddCustomOption = useCallback(
+    (field: 'types' | 'categories' | 'priorities', rawValue: string) => {
+      const clean = rawValue.trim().slice(0, 48);
+      if (!clean) return;
+      const existing = effectiveCustomOptions[field];
+      if (existing.some((v) => v.toLowerCase() === clean.toLowerCase())) return;
+      void handleUpdateSettings({
+        customOptions: {
+          ...effectiveCustomOptions,
+          [field]: [...existing, clean],
+        },
+      });
+    },
+    [effectiveCustomOptions, settings]
+  );
+
+  const handleRemoveCustomOption = useCallback(
+    (field: 'types' | 'categories' | 'priorities', rawValue: string) => {
+      const target = rawValue.trim().toLowerCase();
+      void handleUpdateSettings({
+        customOptions: {
+          ...effectiveCustomOptions,
+          [field]: effectiveCustomOptions[field].filter((v) => v.toLowerCase() !== target),
+        },
+      });
+    },
+    [effectiveCustomOptions, settings]
+  );
+
+  // Renaming touches many items at once, so it goes through the sync queue as one batch.
+  // That keeps it to a single request and makes it work offline.
+  const handleRenameValue = async (listView: ListView, from: string, to: string) => {
+    const { facet, customField } = LIST_CONFIG[listView];
+    const nowIso = new Date().toISOString();
+    const changed = new Map(
+      renameFacetValue(items, facet, from, to, nowIso).map((i) => [i.id, i] as const)
+    );
+    const nextItems = items.map((i) => changed.get(i.id) ?? i);
+    setItems(nextItems);
+    await saveCachedItems(nextItems);
+
+    if (customField) {
+      const customOptions = {
+        ...effectiveCustomOptions,
+        [customField]: effectiveCustomOptions[customField].map((v) => (sameValue(v, from) ? to : v)),
+      };
+      const nextSettings = { ...settings, customOptions, updatedAt: nowIso };
+      setSettings(nextSettings);
+      await saveCachedSettings(nextSettings);
+      await enqueueSyncOp({
+        opId: `op-settings-${crypto.randomUUID()}`,
+        entity: 'settings',
+        action: 'update',
+        entityId: 'settings',
+        payload: { customOptions },
+        timestamp: nowIso,
+      });
+    }
+    for (const item of changed.values()) {
+      await enqueueSyncOp({
+        opId: `op-rename-${crypto.randomUUID()}`,
+        entity: 'item',
+        action: 'update',
+        entityId: item.id,
+        payload: { [facet]: to, updatedAt: item.updatedAt },
+        timestamp: item.updatedAt,
+      });
+    }
+    setPendingSyncCount((await getPendingSyncOps()).length);
+    await flushSyncQueue();
+
+    showToast(
+      settings.language === 'ar'
+        ? `تمت إعادة التسمية (${changed.size} من العناصر)`
+        : `Renamed (${changed.size} item${changed.size === 1 ? '' : 's'} updated)`
+    );
+  };
+
   const handleShareSummary = async () => {
     const isAr = settings.language === 'ar';
     const todayOccs = getOccurrencesForDate(items, selectedDate, false).filter(
@@ -818,12 +1091,26 @@ export default function App() {
     return <LockScreen lang={lang} onUnlock={handleUnlock} />;
   }
 
-  const navItems: Array<{ id: AppView; label: string; icon: typeof Calendar }> = [
-    { id: 'today', label: t.nav.today, icon: CalendarDays },
+  const navItems: SidebarNavItem[] = [
+    { id: 'today', label: t.nav.today, icon: Sunrise },
     { id: 'calendar', label: t.nav.calendar, icon: Calendar },
     { id: 'tasks', label: t.nav.tasks, icon: CheckSquare },
     { id: 'assistant', label: t.nav.assistant, icon: MessageCircle },
     { id: 'settings', label: t.nav.settings, icon: Settings },
+  ];
+
+  const sidebarGroups: SidebarNavItem[][] = [
+    navItems.filter((item) => item.id !== 'settings'),
+    [
+      { id: 'types', label: t.nav.types, icon: Shapes },
+      { id: 'categories', label: t.nav.categories, icon: Tag },
+      { id: 'priorities', label: t.nav.priorities, icon: Flag },
+      { id: 'people', label: t.nav.people, icon: Users },
+    ],
+    [
+      { id: 'help', label: t.nav.help, icon: BookOpen },
+      ...navItems.filter((item) => item.id === 'settings'),
+    ],
   ];
 
   const isDarkEffective =
@@ -834,105 +1121,38 @@ export default function App() {
 
   return (
     <div className="flex min-h-[100dvh] bg-canvas text-ink">
-      {/* Desktop Sidebar (240px, pinned to viewport height) */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-e md:border-border-hair md:bg-surface">
-        <div className="flex h-16 items-center gap-2.5 px-5">
-          <AmtaLogo size={28} />
-          <span className="text-lg font-semibold tracking-tight text-ink whitespace-nowrap">
-            {t.brand}
-          </span>
-        </div>
-
-        <div className="px-4 pt-1 pb-4 space-y-2">
-          <button
-            type="button"
-            onClick={() => openQuickAdd(selectedDate)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-sage px-3.5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B] whitespace-nowrap"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t.actions.quickAdd}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="flex w-full items-center justify-between rounded-xl border border-border-hair bg-canvas px-3 py-2 text-xs text-ink-muted transition-colors hover:text-ink"
-          >
-            <span className="flex items-center gap-2">
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.actions.search}</span>
-            </span>
-            <kbd dir="ltr" className="font-mono text-[10px] text-ink-faint">⌘K</kbd>
-          </button>
-        </div>
-
-        <nav className="flex-1 space-y-1 px-3" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = view === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => switchView(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-sage-soft text-sage'
-                    : 'text-ink-muted hover:bg-surface-subtle hover:text-ink'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="space-y-2.5 border-t border-border-hair p-4">
-          <PWAInstallButton lang={lang} />
-
-          <div className="flex items-center justify-between gap-1">
-            <button
-              type="button"
-              onClick={() => setNotifOpen(true)}
-              aria-label={t.notifications.title}
-              className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {unreadCount > 0 && <span className="tabular-nums text-sage">{unreadCount}</span>}
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                void handleUpdateSettings({ language: lang === 'en' ? 'ar' : 'en' })
-              }
-              aria-label={lang === 'en' ? 'Switch to Arabic' : 'Switch to English'}
-              className="flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
-            >
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'en' ? 'AR' : 'EN'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                void handleUpdateSettings({ theme: isDarkEffective ? 'light' : 'dark' })
-              }
-              aria-label={isDarkEffective ? t.settings.light : t.settings.dark}
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
-            >
-              {isDarkEffective ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-      </aside>
+      <Sidebar
+        lang={lang}
+        view={view}
+        navGroups={sidebarGroups}
+        unreadCount={unreadCount}
+        isDark={isDarkEffective}
+        collapsed={sidebarCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onNavigate={switchView}
+        onQuickAdd={() => openQuickAdd(selectedDate)}
+        onSearch={() => setSearchOpen(true)}
+        onOpenNotifications={() => setNotifOpen(true)}
+        onToggleLanguage={() => void handleUpdateSettings({ language: lang === 'en' ? 'ar' : 'en' })}
+        onToggleTheme={() => void handleUpdateSettings({ theme: isDarkEffective ? 'light' : 'dark' })}
+      />
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Compact Mobile Top Header (52px) */}
         <header className="sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-border-hair bg-surface/90 px-4 backdrop-blur-md md:hidden">
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label={lang === 'ar' ? 'فتح القائمة' : 'Open menu'}
+              aria-expanded={mobileSidebarOpen}
+              className="-ms-2 flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             <AmtaLogo size={24} />
             <span className="text-base font-semibold text-ink whitespace-nowrap">{t.brand}</span>
           </div>
@@ -995,7 +1215,7 @@ export default function App() {
         {/* Active View */}
         <main
           className={`flex-1 px-4 sm:px-6 md:px-10 ${
-            view === 'assistant'
+            view === 'assistant' || view === 'calendar'
               ? 'pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:py-6'
               : 'pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:py-8'
           }`}
@@ -1040,6 +1260,7 @@ export default function App() {
               <TasksView
                 items={items}
                 settings={settings}
+                customOptions={effectiveCustomOptions}
                 onOpenQuickAdd={() => openQuickAdd(selectedDate)}
                 onEditItem={openEditItem}
                 onToggleComplete={(i) => void handleToggleComplete(i)}
@@ -1047,8 +1268,48 @@ export default function App() {
               />
             )}
 
+            {isListView(view) &&
+              (routeParam === null ? (
+                <FacetListView
+                  key={view}
+                  listView={view}
+                  lang={lang}
+                  timezone={settings.timezone}
+                  items={items}
+                  customOptions={effectiveCustomOptions}
+                  onOpen={(value) => switchView(view, value)}
+                  onAdd={(value) => {
+                    const field = LIST_CONFIG[view].customField;
+                    if (field) handleAddCustomOption(field, value);
+                  }}
+                  onRename={(from, to) => void handleRenameValue(view, from, to)}
+                  onRemove={(value) => {
+                    const field = LIST_CONFIG[view].customField;
+                    if (field) handleRemoveCustomOption(field, value);
+                  }}
+                  onNotify={showToast}
+                />
+              ) : (
+                <TasksView
+                  key={buildPath(view, routeParam)}
+                  items={items}
+                  settings={settings}
+                  customOptions={effectiveCustomOptions}
+                  scope={{
+                    listView: view,
+                    value: routeParam,
+                    onBack: () => switchView(view),
+                  }}
+                  onOpenQuickAdd={() => openQuickAdd(selectedDate)}
+                  onEditItem={openEditItem}
+                  onToggleComplete={(i) => void handleToggleComplete(i)}
+                  onCancelItem={(i) => void handleCancelItem(i)}
+                />
+              ))}
+
             {view === 'assistant' && (
               <AssistantView
+                items={items}
                 settings={settings}
                 isOnline={isOnline}
                 onAddSuggestedItem={(item) => handleSaveItem(item, false)}
@@ -1058,6 +1319,15 @@ export default function App() {
                   setPrefillTime(item.startTime);
                   setQuickAddOpen(true);
                 }}
+              />
+            )}
+
+            {view === 'help' && (
+              <HelpView
+                lang={lang}
+                topicId={routeParam}
+                onSelectTopic={(topic) => switchView('help', topic)}
+                onNavigate={switchView}
               />
             )}
 
@@ -1109,8 +1379,14 @@ export default function App() {
                 active ? 'text-sage' : 'text-ink-muted'
               }`}
             >
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
+              <span
+                className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
+                  active ? 'bg-sage-soft' : ''
+                }`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="text-[11px] font-medium whitespace-nowrap">{item.label}</span>
             </button>
           );
         })}
@@ -1125,8 +1401,12 @@ export default function App() {
         }}
         lang={lang}
         timezone={settings.timezone}
+        weekStartsOn={settings.weekStartsOn}
         items={items}
         defaultReminders={settings.notifications.defaultReminders}
+        customOptions={effectiveCustomOptions}
+        onAddCustomOption={handleAddCustomOption}
+        onRemoveCustomOption={handleRemoveCustomOption}
         editingItem={editingItem}
         prefillDate={prefillDate}
         prefillTime={prefillTime}
@@ -1142,6 +1422,25 @@ export default function App() {
         items={items}
         lang={lang}
         onSelect={openEditItem}
+      />
+
+      <CompletionFeedbackModal
+        item={completedItemFeedback}
+        allItems={items}
+        settings={settings}
+        onClose={() => setCompletedItemFeedback(null)}
+        onUndoComplete={async (doneItem) => {
+          const reopened: ScheduleItem = {
+            ...doneItem,
+            status: 'scheduled',
+            completedAt: null,
+            updatedAt: new Date().toISOString(),
+          };
+          await handleSaveItem(reopened, true);
+          showToast(lang === 'ar' ? 'تم التراجع عن الإنجاز' : 'Reopened item');
+        }}
+        onSaveFeedback={handleSaveCompletionFeedback}
+        onOpenFullQuickAdd={(date, time) => openQuickAdd(date, time)}
       />
 
       <NotificationDrawer
@@ -1167,8 +1466,20 @@ export default function App() {
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6"
         >
-          <div className="animate-amta-in rounded-xl border border-border-hair bg-ink px-4 py-2 text-xs font-medium text-surface shadow-lg">
-            {toast}
+          <div className="animate-amta-in flex items-center gap-3 rounded-xl border border-border-hair bg-ink px-4 py-2.5 text-sm font-medium text-surface shadow-lg">
+            <span>{toast.message}</span>
+            {toast.onUndo && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.onUndo?.();
+                  setToast(null);
+                }}
+                className="pointer-events-auto relative font-bold underline underline-offset-4 before:absolute before:-inset-3 before:content-['']"
+              >
+                {lang === 'ar' ? 'تراجع' : 'Undo'}
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -2,10 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
   Clock,
   MapPin,
   Plus,
@@ -14,10 +10,14 @@ import {
   User,
 } from 'lucide-react';
 import type { AppSettings, ScheduleItem } from '../types';
-import { CATEGORY_STYLE, translations } from '../lib/i18n';
+import {
+  getCategoryLabel,
+  getCategoryStyle,
+  getTypeLabel,
+  translations,
+} from '../lib/i18n';
 import { getGreetingPhrase } from '../lib/greetings';
 import {
-  checkAvailabilityAt,
   findNextAvailableSlot,
   formatCountdown,
   getAvailableSlots,
@@ -34,6 +34,9 @@ import {
   timeToMinutes,
 } from '../lib/timezone';
 import { DayHoverPopover, DayPreviewSheet } from './DayPreviewPopover';
+import { CompleteButton } from './CompleteButton';
+import { DayArc } from './DayArc';
+import { CustomDatePicker } from './CustomDatePicker';
 
 interface TodayViewProps {
   items: ScheduleItem[];
@@ -63,11 +66,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const zoned = getZonedNow(tz);
   const isToday = selectedDate === zoned.date;
-  const tomorrowDate = addDays(zoned.date, 1);
 
-  const [checkDate, setCheckDate] = useState(tomorrowDate);
-  const [checkTime, setCheckTime] = useState('12:00');
-  const [checkResult, setCheckResult] = useState<ReturnType<typeof checkAvailabilityAt> | null>(null);
   const [greetingSeed, setGreetingSeed] = useState(() => {
     const now = new Date();
     return now.getHours() * 3 + now.getDate() + Math.floor(Math.random() * 5);
@@ -165,18 +164,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [zoned.minutes, zoned.weekday, isToday, isWeekend, activeTimedCount, timelessOccurrences, overdueItems.length, lang, greetingSeed]
   );
 
-  // Quick 6-day horizontal date strip starting from today
+  // A week from today, or from the picked date when it is further away
   const quickStrip = useMemo(() => {
-    return Array.from({ length: 6 }, (_, i) => addDays(zoned.date, i));
-  }, [zoned.date]);
+    const inThisWeek = selectedDate >= zoned.date && selectedDate <= addDays(zoned.date, 6);
+    const start = inThisWeek ? zoned.date : selectedDate;
+    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  }, [zoned.date, selectedDate]);
 
-  const handleRunAvailabilityCheck = (e: React.FormEvent) => {
-    e.preventDefault();
-    setCheckResult(checkAvailabilityAt(items, checkDate, checkTime, 60));
-  };
 
-  const PrevIcon = isRtl ? ChevronRight : ChevronLeft;
-  const NextIcon = isRtl ? ChevronLeft : ChevronRight;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
@@ -206,56 +201,32 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-xl border border-border-hair bg-surface p-0.5">
-            <button
-              type="button"
-              aria-label={lang === 'ar' ? 'اليوم السابق' : 'Previous day'}
-              onClick={() => onSelectDate(addDays(selectedDate, -1))}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
-            >
-              <PrevIcon className="h-4 w-4" />
-            </button>
+          {!isToday && (
             <button
               type="button"
               onClick={() => onSelectDate(zoned.date)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                isToday ? 'bg-sage-soft text-sage' : 'text-ink-muted hover:text-ink'
-              }`}
+              className="rounded-xl px-3 py-1.5 text-sm font-medium text-sage transition-colors hover:bg-sage-soft"
             >
               {t.actions.today}
             </button>
-            <button
-              type="button"
-              onClick={() => onSelectDate(tomorrowDate)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                selectedDate === tomorrowDate ? 'bg-sage-soft text-sage' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {t.actions.tomorrow}
-            </button>
-            <button
-              type="button"
-              aria-label={lang === 'ar' ? 'اليوم التالي' : 'Next day'}
-              onClick={() => onSelectDate(addDays(selectedDate, 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
-            >
-              <NextIcon className="h-4 w-4" />
-            </button>
-          </div>
-          <input
-            type="date"
-            aria-label={t.today.jumpToDate}
+          )}
+          <CustomDatePicker
             value={selectedDate}
-            onChange={(e) => {
-              if (e.target.value) onSelectDate(e.target.value);
-            }}
-            className="h-9 min-w-0 max-w-full rounded-xl border border-border-hair bg-surface px-3 text-xs text-ink tabular-nums focus:border-sage focus:outline-none"
+            onChange={onSelectDate}
+            lang={lang}
+            timezone={tz}
+            weekStartsOn={settings.weekStartsOn}
+            ariaLabel={t.today.jumpToDate}
+            items={items}
+            size="sm"
+            compact
+            className="min-w-[144px]"
           />
         </div>
       </div>
 
       {/* Horizontal quick day scroller with stacked task dots & hover/tap preview */}
-      <div className="amta-scroll flex gap-2 overflow-x-auto pb-1">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {quickStrip.map((d) => {
           const active = d === selectedDate;
           const dayOccs = getOccurrencesForDate(items, d, false);
@@ -276,7 +247,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   onSelectDate(d);
                 }
               }}
-              className={`flex min-w-[74px] shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 transition-all hover:-translate-y-0.5 ${
+              className={`flex min-w-0 flex-col items-center rounded-xl border px-0.5 py-2 transition-colors sm:py-2.5 ${
                 active
                   ? 'border-sage bg-sage text-white shadow-sm dark:text-[#0D151B]'
                   : 'border-border-hair bg-surface text-ink hover:border-sage/40 hover:bg-surface-subtle'
@@ -297,7 +268,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             ? 'bg-white/90 dark:bg-[#0D151B]/80'
                             : occ.hasConflict
                               ? 'bg-coral'
-                              : CATEGORY_STYLE[occ.item.category].dot
+                              : getCategoryStyle(occ.item.category).dot
                         }`}
                       />
                     ))}
@@ -318,9 +289,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
         })}
       </div>
 
-      {/* Calm dual focal strip: Next Up countdown + Instant Availability Checker */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
-        <div className="flex flex-col justify-between rounded-2xl border border-border-hair bg-surface p-4 sm:p-6 lg:col-span-7">
+      {/* The day at a glance, next to what comes next */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <DayArc
+            key={selectedDate}
+            occurrences={dateOccurrences}
+            nowMinutes={isToday ? zoned.minutes : null}
+            lang={lang}
+            onAdd={(time) => onOpenQuickAdd(selectedDate, time)}
+            onEdit={(occ) => onEditItem(occ.item)}
+          />
+        </div>
+        <div className="flex flex-col justify-between rounded-2xl border border-border-hair bg-surface p-4 sm:p-6 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium text-ink-muted">{t.today.nextUp}</p>
@@ -393,89 +374,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </div>
 
-        {/* Instant "Am I available tomorrow at 12 PM?" utility */}
-        <form
-          onSubmit={handleRunAvailabilityCheck}
-          className="flex flex-col justify-between rounded-2xl border border-border-hair bg-surface p-4 sm:p-6 lg:col-span-5"
-        >
-          <div>
-            <p className="text-xs font-medium text-ink-muted">{t.today.quickCheckQuestion}</p>
-            <div className="mt-3 grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-              <input
-                type="date"
-                aria-label={t.quickAdd.whenLabel}
-                value={checkDate}
-                onChange={(e) => {
-                  setCheckDate(e.target.value);
-                  setCheckResult(null);
-                }}
-                className="min-w-0 w-full rounded-xl border border-border-hair bg-canvas px-2.5 py-2 text-xs text-ink tabular-nums focus:border-sage focus:outline-none sm:px-3"
-              />
-              <input
-                type="time"
-                aria-label={t.today.quickCheckQuestion}
-                value={checkTime}
-                onChange={(e) => {
-                  setCheckTime(e.target.value);
-                  setCheckResult(null);
-                }}
-                className="min-w-0 w-full rounded-xl border border-border-hair bg-canvas px-2.5 py-2 text-xs text-ink tabular-nums focus:border-sage focus:outline-none sm:w-28 sm:px-3"
-              />
-              <button
-                type="submit"
-                className="col-span-2 rounded-xl bg-surface-subtle px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-sage hover:text-white dark:hover:text-[#0D151B] whitespace-nowrap sm:col-span-1 sm:px-3.5"
-              >
-                {t.today.checkSlot}
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 min-h-[44px]">
-            {checkResult ? (
-              checkResult.available ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-sage-soft px-3.5 py-2.5 text-xs text-sage">
-                  <span className="font-medium">
-                    {t.today.slotFree} · {formatTimeDisplay(checkTime, lang)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenQuickAdd(checkDate, checkTime)}
-                    className="font-semibold underline underline-offset-2 whitespace-nowrap"
-                  >
-                    {t.actions.quickAdd}
-                  </button>
-                </div>
-              ) : (
-                <div className="rounded-xl bg-coral-soft px-3.5 py-2.5 text-xs text-coral">
-                  <p className="font-medium">
-                    {t.today.slotBusy}: {checkResult.conflicts.map((c) => c.item.title).join(', ')}
-                  </p>
-                  {checkResult.suggestedSlots.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-ink-muted">
-                      <span>{t.today.suggestedTimes}:</span>
-                      {checkResult.suggestedSlots.slice(0, 2).map((s) => (
-                        <button
-                          key={s.startTime}
-                          type="button"
-                          onClick={() => onOpenQuickAdd(checkDate, s.startTime)}
-                          className="font-medium text-ink underline underline-offset-2 tabular-nums"
-                        >
-                          {formatTimeDisplay(s.startTime, lang)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )
-            ) : (
-              <p className="text-xs leading-relaxed text-ink-faint">
-                {lang === 'ar'
-                  ? 'جرّب أي تاريخ وساعة قبل ما تعطي كلمة.'
-                  : 'Test-drive a slot before you say yes.'}
-              </p>
-            )}
-          </div>
-        </form>
       </div>
 
       {/* Main two-column workspace: Timeline + Side responsibilities */}
@@ -520,7 +418,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             ) : (
               <ul className="divide-y divide-border-hair">
                 {timedOccurrences.map((occ) => {
-                  const cat = CATEGORY_STYLE[occ.item.category];
+                  const cat = getCategoryStyle(occ.item.category);
                   const done = occ.item.status === 'completed';
                   return (
                     <li
@@ -553,9 +451,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           {occ.item.title}
                         </button>
                         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                          <span>{t.types[occ.item.type]}</span>
+                          <span>{getTypeLabel(occ.item.type, lang)}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{t.categories[occ.item.category]}</span>
+                          <span>{getCategoryLabel(occ.item.category, lang)}</span>
                           {occ.item.person && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -595,18 +493,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        aria-label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
+                      <CompleteButton
+                        done={done}
+                        label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
                         onClick={() => onToggleComplete(occ.item)}
-                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
-                          done
-                            ? 'bg-sage-soft text-sage'
-                            : 'text-ink-faint hover:bg-surface-subtle hover:text-sage'
-                        }`}
-                      >
-                        {done ? <Check className="h-3.5 w-3.5" /> : <Circle className="h-4 w-4" />}
-                      </button>
+                      />
                     </li>
                   );
                 })}
@@ -663,14 +554,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <ul className="space-y-2.5">
                 {overdueItems.map((item) => (
                   <li key={item.id} className="flex items-start justify-between gap-2.5">
-                    <button
-                      type="button"
+                    <CompleteButton
+                      done={false}
+                      urgent
+                      label={`${t.actions.done} "${item.title}"`}
                       onClick={() => onToggleComplete(item)}
-                      aria-label={`${t.actions.done} "${item.title}"`}
-                      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-coral/40 text-coral hover:bg-coral hover:text-white"
-                    >
-                      <Check className="h-3 w-3 opacity-0 hover:opacity-100" />
-                    </button>
+                    />
                     <button
                       type="button"
                       onClick={() => onEditItem(item)}
@@ -705,18 +594,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     const done = occ.item.status === 'completed';
                     return (
                       <li key={occ.occurrenceId} className="flex items-start gap-3 px-4 py-3.5">
-                        <button
-                          type="button"
-                          aria-label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
-                          onClick={() => onToggleComplete(occ.item)}
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                            done
-                              ? 'border-sage bg-sage text-white dark:text-[#0D151B]'
-                              : 'border-border-hair hover:border-sage'
-                          }`}
-                        >
-                          {done && <Check className="h-3 w-3" />}
-                        </button>
+                        <CompleteButton
+                        done={done}
+                        label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
+                        onClick={() => onToggleComplete(occ.item)}
+                      />
                         <button
                           type="button"
                           onClick={() => onEditItem(occ.item)}
@@ -730,7 +612,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             {occ.item.title}
                           </p>
                           <p className="mt-0.5 text-xs text-ink-muted">
-                            {[t.types[occ.item.type], occ.item.person, t.categories[occ.item.category]]
+                            {[getTypeLabel(occ.item.type, lang), occ.item.person, getCategoryLabel(occ.item.category, lang)]
                               .filter(Boolean)
                               .join(' · ')}
                           </p>
@@ -769,7 +651,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   {tomorrowOccurrences.map((occ) => (
                     <li key={occ.occurrenceId} className="flex items-center gap-3 px-4 py-3">
                       <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${CATEGORY_STYLE[occ.item.category].dot}`}
+                        className={`h-2 w-2 shrink-0 rounded-full ${getCategoryStyle(occ.item.category).dot}`}
                         aria-hidden="true"
                       />
                       <button
@@ -782,7 +664,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           {[
                             occ.startTime ? formatTimeDisplay(occ.startTime, lang) : t.today.allDay,
                             occ.item.person,
-                            t.types[occ.item.type],
+                            getTypeLabel(occ.item.type, lang),
                           ]
                             .filter(Boolean)
                             .join(' · ')}
