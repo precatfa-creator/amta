@@ -144,6 +144,7 @@ export function defaultSettings(): AppSettings {
       useDeclarativeWebPush: true,
       hideSensitivePreviews: false,
       suppressPushWhenActive: true,
+      soundsEnabled: true,
       channels: {
         webPush: true,
         telegram: false,

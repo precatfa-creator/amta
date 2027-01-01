@@ -34,6 +34,7 @@ import {
   subscribeDeviceToPush,
   unsubscribeDeviceFromPush,
 } from '../lib/pushClient';
+import { NOTIFICATION_SOUNDS, playNotificationSound, type NotificationSound } from '../lib/notificationSounds';
 import { apiFetch } from '../lib/api';
 import { CustomSelect } from './CustomSelect';
 import { CustomTimePicker } from './CustomTimePicker';
@@ -67,6 +68,12 @@ export interface AuthStatus {
   authenticated: boolean;
   mode?: 'account';
 }
+
+const SOUND_ROWS: { sound: NotificationSound; en: string; ar: string }[] = [
+  { sound: 'reminder', en: 'Reminder', ar: 'تذكير' },
+  { sound: 'urgent', en: 'Important', ar: 'مهم' },
+  { sound: 'summary', en: 'Daily summary', ar: 'الملخص اليومي' },
+];
 
 const DEFAULT_REMINDER_OPTIONS = [0, 10, 15, 30, 60, 120, 1440];
 
@@ -458,12 +465,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <label className="flex cursor-pointer items-start justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-ink">
-                {isAr ? 'إخفاء تفاصيل المواعيد على شاشة القفل' : 'Hide details on lock screen'}
+                {isAr ? 'إخفاء التفاصيل في إشعارات النظام' : 'Hide details in system notifications'}
               </p>
               <p className="mt-0.5 text-xs text-ink-muted">
                 {isAr
-                  ? 'اعرض «تذكير من أمتى» فقط لحماية خصوصيتك عندما يكون الجهاز مقفلاً.'
-                  : 'Shows a generic "Amta reminder" banner on lock screens to protect private titles.'}
+                  ? 'تعرض الإشعارات «تذكير من أمتى» فقط، حتى والجهاز مفتوح. لإخفائها على شاشة القفل وحدها، أوقف هذا الخيار واستخدم إعداد شاشة القفل في هاتفك.'
+                  : 'Notifications only say "Amta reminder", even while the device is unlocked. To hide details on the lock screen alone, turn this off and use your phone\'s lock screen setting.'}
               </p>
             </div>
             <ToggleSwitch
@@ -504,6 +511,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="mt-0.5"
             />
           </label>
+        </div>
+
+        {/* Sounds */}
+        <div className="space-y-3 border-b border-border-hair pb-4">
+          <label className="flex cursor-pointer items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-ink">{isAr ? 'أصوات أمتى' : 'Amta sounds'}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {isAr
+                  ? 'نغمة خاصة لكل نوع من التنبيهات أثناء فتح التطبيق.'
+                  : 'A different chime for each kind of alert while the app is open.'}
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={settings.notifications.soundsEnabled !== false}
+              onChange={(checked) =>
+                void onUpdateSettings({
+                  notifications: { ...settings.notifications, soundsEnabled: checked },
+                })
+              }
+              className="mt-0.5"
+            />
+          </label>
+          <ul className="divide-y divide-border-hair rounded-xl border border-border-hair bg-canvas/50">
+            {SOUND_ROWS.map(({ sound, en, ar }) => (
+              <li key={sound} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <span className="text-sm text-ink">{isAr ? ar : en}</span>
+                <span className="flex items-center gap-4 text-xs text-sage">
+                  <button type="button" onClick={() => playNotificationSound(sound)} className="hover:underline">
+                    {isAr ? 'استماع' : 'Play'}
+                  </button>
+                  <a href={NOTIFICATION_SOUNDS[sound]} download className="hover:underline">
+                    {isAr ? 'تنزيل' : 'Download'}
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-ink-muted">
+            {isAr
+              ? 'عندما يكون التطبيق مغلقاً، يختار أندرويد الصوت. نزّل نغمة، ثم اضغط مطولاً على أيقونة أمتى ← معلومات التطبيق ← الإشعارات ← فئات الإشعارات ← الصوت.'
+              : 'While the app is closed, Android picks the sound. Download a chime, then hold the Amta icon → App info → Notifications → Notification categories → Sound.'}
+          </p>
         </div>
 
         {/* Connected Devices */}

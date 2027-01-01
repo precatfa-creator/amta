@@ -253,6 +253,20 @@ export async function shareTextContent(title: string, text: string): Promise<'sh
   return 'failed';
 }
 
+/**
+ * Takes system notifications off the screen once they are dealt with in the app. On Android this also
+ * clears the dot or number on the app icon, which counts the notifications still shown.
+ */
+export async function closeShownNotifications(isDone: (notificationId: string | null) => boolean): Promise<void> {
+  if (!isPushSupported()) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    for (const shown of await reg.getNotifications()) {
+      if (isDone(shown.data?.notificationId ?? null)) shown.close();
+    }
+  } catch {}
+}
+
 export function updateAppBadge(count: number): void {
   if (typeof navigator === 'undefined') return;
   const nav = navigator as Navigator & {

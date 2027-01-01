@@ -113,5 +113,5 @@ test('buildPushTopic returns RFC 8030 safe topics <= 32 chars and urgency matche
   assert.equal(getNotificationUrgency('high', 'reminder'), 'high');
   assert.equal(getNotificationUrgency('normal', 'conflict'), 'high');
   assert.equal(getNotificationUrgency('normal', 'morning_summary'), 'low');
-  assert.equal(getNotificationUrgency('normal', 'reminder'), 'normal');
+  assert.equal(getNotificationUrgency('normal', 'reminder'), 'high');
 });

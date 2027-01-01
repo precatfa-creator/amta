@@ -52,8 +52,10 @@ import {
   unsubscribeDeviceFromPush,
   registerBackgroundSync,
   shareTextContent,
+  closeShownNotifications,
   updateAppBadge,
 } from './lib/pushClient';
+import { getNotificationSound, playNotificationSound } from './lib/notificationSounds';
 import { getOccurrencesForDate } from './lib/schedule';
 import { LIST_CONFIG, getFacetLabel, isListView, renameFacetValue, sameValue } from './lib/facets';
 import type { ListView } from './lib/facets';
@@ -69,6 +71,7 @@ import type { SidebarNavItem } from './components/Sidebar';
 import { TodayView } from './components/TodayView';
 import { QuickAddModal } from './components/QuickAddModal';
 import { SearchModal } from './components/SearchModal';
+import { NotificationCard } from './components/NotificationCard';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { LockScreen } from './components/LockScreen';
 import { LoginScreen } from './components/LoginScreen';
@@ -175,6 +178,7 @@ export default function App() {
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [arrived, setArrived] = useState<NotificationItem | null>(null);
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [devices, setDevices] = useState<PushDeviceRecord[]>([]);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
@@ -308,6 +312,12 @@ export default function App() {
   useEffect(() => {
     updateAppBadge(unreadCount);
   }, [unreadCount]);
+
+  useEffect(() => {
+    // Snoozed ones come back under the same id, and an older list must not close those.
+    const done = new Set(notifications.filter((n) => n.read && !n.snoozedUntil).map((n) => n.id));
+    if (done.size > 0) void closeShownNotifications((id) => id !== null && done.has(id));
+  }, [notifications]);
 
   // Load initial data (offline-first cache hydration + server bootstrap)
   const loadBootstrap = useCallback(async () => {
@@ -472,12 +482,25 @@ export default function App() {
         void flushSyncQueue();
       }
       if (event.data.type === 'AMTA_NOTIFICATION_RECEIVED') {
+        // The service worker holds the system banner back in this case, so the app shows its own.
+        const { kind, priority, notificationId, suppressIfActive } = event.data.payload ?? {};
+        const showHere = Boolean(suppressIfActive) && document.hasFocus();
+        if (showHere && settings.notifications.soundsEnabled !== false) {
+          playNotificationSound(getNotificationSound(kind, priority));
+        }
         void apiFetch<{ notifications: NotificationItem[] }>('/api/notifications?limit=60')
           .then((res) => {
             setNotifications(res.notifications);
             void saveCachedNotifications(res.notifications);
+            // The push may have its details hidden, so take them from the server's list.
+            const full = res.notifications.find((n) => n.id === notificationId);
+            if (showHere && full) setArrived(full);
           })
           .catch(() => {});
+      }
+      if (event.data.type === 'AMTA_NOTIFICATION_OPEN' && event.data.notificationId) {
+        const openedId = event.data.notificationId;
+        setNotifications((prev) => prev.map((n) => (n.id === openedId ? { ...n, read: true } : n)));
       }
       if (event.data.type === 'AMTA_NOTIFICATION_OPEN' && event.data.itemId) {
         const target = items.find((i) => i.id === event.data.itemId);
@@ -504,7 +527,7 @@ export default function App() {
     return () => {
       navigator.serviceWorker.removeEventListener('message', onMessage);
     };
-  }, [flushSyncQueue, items, settings.language]);
+  }, [flushSyncQueue, items, settings.language, settings.notifications.soundsEnabled]);
 
   // Real-time Server-Sent Events stream (with fetch streaming when passcode Bearer token is active)
   const refreshDevices = useCallback(async () => {
@@ -976,6 +999,7 @@ export default function App() {
 
   const handleSnooze = async (id: string, minutes: number) => {
     const snoozedUntil = new Date(Date.now() + minutes * 60_000).toISOString();
+    void closeShownNotifications((shownId) => shownId === id);
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true, snoozedUntil } : n))
     );
@@ -989,6 +1013,7 @@ export default function App() {
 
   const handleDismissNotification = async (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    void closeShownNotifications((shownId) => shownId === id);
     try {
       await apiFetch(`/api/notifications/${encodeURIComponent(id)}/dismiss`, { method: 'POST' });
     } catch {}
@@ -1226,6 +1251,9 @@ export default function App() {
     await clearOfflineData();
     setItems([]);
     setNotifications([]);
+    setArrived(null);
+    void closeShownNotifications(() => true);
+    updateAppBadge(0);
     setDevices([]);
     setProfile(EMPTY_PROFILE);
     setPendingSyncCount(0);
@@ -1717,6 +1745,22 @@ export default function App() {
           onAnswer={(confirmed) => {
             confirmation.resolve(confirmed);
             setConfirmation(null);
+          }}
+        />
+      )}
+
+      {arrived && authStatus.authenticated && (
+        <NotificationCard
+          notification={arrived}
+          lang={lang}
+          onClose={() => setArrived(null)}
+          onOpen={() => {
+            setArrived(null);
+            void handleMarkRead(arrived.id);
+            void handleAckNotification(arrived.id, 'opened');
+            const found = items.find((i) => i.id === arrived.itemId);
+            if (found) openEditItem(found);
+            else setNotifOpen(true);
           }}
         />
       )}

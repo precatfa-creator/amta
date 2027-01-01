@@ -117,6 +117,8 @@ export interface NotificationPreferences {
   useDeclarativeWebPush: boolean;
   hideSensitivePreviews?: boolean;
   suppressPushWhenActive?: boolean;
+  /** Play Amta's own sounds while the app is open. On unless set to false. */
+  soundsEnabled?: boolean;
   channels: {
     webPush: boolean;
     telegram: boolean;

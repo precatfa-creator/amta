@@ -36,6 +36,9 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
   - **Duplicate suppression**: When `suppressPushWhenActive` is enabled and a focused visible client exists, updates the in-app Notification Center live without popping a duplicate OS banner.
   - **`notificationclick`**: Validates same-origin paths, handles `snooze-15` and `done` (opening the app safely if HTTP `401` locked), and sends best-effort open/acknowledged pings (`/api/notifications/:id/ack`).
   - **`pushsubscriptionchange`**: Automatically renews and reconciles rotated subscriptions via `/api/push/reconcile`.
+  - **While the app is open**: When the system banner is held back, the app shows its own card with the full details and plays a chime (`public/sounds`, made by `scripts/make-sounds.py`). While the app is closed, the system picks the sound, and a website cannot change it.
+  - **Icon badge**: Reading, snoozing or removing a notification in the app also takes it off the system's list. Android's icon badge counts that list, because Chrome on Android has no Badging API.
+  - **Urgency**: Reminders are sent as `high`, so a phone in deep sleep does not hold them back.
   - **SW Error Reporting**: Forwards unhandled SW errors via `postMessage` (`AMTA_SW_ERROR`) so the app logs them to `/api/telemetry/sw-error`.
 
 ## 2. Deployment, HTTPS & VAPID Setup
@@ -77,7 +80,7 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
 | Web Push (VAPID) | Full | Full | Full | Full (installed only) | Unsupported (guide shown) |
 | Declarative Web Push (`8030`) | Fallback via SW | Fallback via SW | Supported in recent Safari/WebKit | Supported in recent iOS/iPadOS | Unsupported |
 | Notification Actions | Full | Limited | Limited | Limited | Unsupported |
-| Badging API | Full | Unsupported | Full | Full | Unsupported |
+| Badging API | Desktop only. Android counts the notifications shown | Unsupported | Full | Full | Unsupported |
 | Background Sync API | Full | Unsupported (online fallback) | Unsupported (online fallback) | Unsupported (online fallback) | Unsupported |
 | Persistent Storage (`storage.persist`) | Full | Full | Partial | Partial | Partial |
 | View Transitions API | Full | Progressive fallback | Progressive fallback | Progressive fallback | Progressive fallback |

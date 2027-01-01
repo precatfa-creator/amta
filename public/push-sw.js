@@ -30,6 +30,17 @@ self.addEventListener('unhandledrejection', (event) => {
   reportSwError(event.reason, 'sw:unhandledrejection');
 });
 
+function setBadge(count) {
+  if (typeof count !== 'number' || !self.navigator || !('setAppBadge' in self.navigator)) return;
+  (count > 0 ? self.navigator.setAppBadge(count) : self.navigator.clearAppBadge()).catch(() => {});
+}
+
+// The server answers with how many are still unread
+async function updateBadgeFrom(response) {
+  if (!response.ok) return;
+  setBadge((await response.json()).unreadCount);
+}
+
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
@@ -105,13 +116,7 @@ self.addEventListener('push', (event) => {
     }
 
     // Update app icon badge where supported
-    if (typeof badgeCount === 'number' && self.navigator && 'setAppBadge' in self.navigator) {
-      if (badgeCount > 0) {
-        self.navigator.setAppBadge(badgeCount).catch(() => {});
-      } else {
-        self.navigator.clearAppBadge().catch(() => {});
-      }
-    }
+    setBadge(badgeCount);
 
     // Prevent duplicate OS banner if user is actively looking at Amta and opted in
     const hasFocusedVisibleClient = windowClients.some(
@@ -148,6 +153,7 @@ self.addEventListener('notificationclick', (event) => {
           // App is passcode-locked: open app so user can unlock safely
           if (self.clients.openWindow) return self.clients.openWindow('/');
         }
+        await updateBadgeFrom(res);
       } catch (err) {
         reportSwError(err, 'sw:snooze');
       }
@@ -166,11 +172,11 @@ self.addEventListener('notificationclick', (event) => {
           return;
         }
         if (data.notificationId) {
-          fetch(`/api/notifications/${encodeURIComponent(data.notificationId)}/ack`, {
+          await fetch(`/api/notifications/${encodeURIComponent(data.notificationId)}/ack`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ event: 'acknowledged' }),
-          }).catch(() => {});
+          }).then(updateBadgeFrom);
         }
       } catch (err) {
         reportSwError(err, 'sw:done');
@@ -184,7 +190,7 @@ self.addEventListener('notificationclick', (event) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'opened' }),
-      }).catch(() => {});
+      }).then(updateBadgeFrom).catch(() => {});
     }
 
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -250,12 +256,7 @@ self.addEventListener('message', (event) => {
   if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
-  if (event.data.type === 'AMTA_SET_BADGE' && self.navigator && 'setAppBadge' in self.navigator) {
-    const count = Number(event.data.count || 0);
-    if (count > 0) {
-      self.navigator.setAppBadge(count).catch(() => {});
-    } else {
-      self.navigator.clearAppBadge().catch(() => {});
-    }
+  if (event.data.type === 'AMTA_SET_BADGE') {
+    setBadge(Number(event.data.count || 0));
   }
 });

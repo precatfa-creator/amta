@@ -163,8 +163,8 @@ export function getNotificationUrgency(
   priority: string | undefined,
   kind: string | undefined
 ): 'very-low' | 'low' | 'normal' | 'high' {
-  if (priority === 'high' || kind === 'conflict') return 'high';
-  if (kind === 'reminder') return 'normal';
+  // Phones in deep sleep hold back anything below high, and a late reminder is useless.
+  if (priority === 'high' || kind === 'conflict' || kind === 'reminder') return 'high';
   if (kind === 'morning_summary' || kind === 'evening_summary') return 'low';
   if (priority === 'low') return 'low';
   return 'normal';
