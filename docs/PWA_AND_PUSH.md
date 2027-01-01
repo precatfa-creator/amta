@@ -29,7 +29,7 @@ This document describes the production-grade Progressive Web App (PWA) and Web P
 Backward-compatible migration automatically upgrades existing `data/amta-store.json` files while preserving user schedules and settings. Added collections: `notificationQueue`, `deadLetterQueue`, `deliveryLogs`, `auditLogs`, `swErrors`, `metrics`, and enriched `pushSubscriptions` (never exposing `keys` to clients).
 
 ### Service Worker (`/public/push-sw.js`) & Manifest (`/vite.config.ts`)
-- Manifest includes `id`, `name`, `short_name`, `lang: 'en'`, `dir: 'ltr'`, `display: 'standalone'`, `display_override: ['standalone', 'window-controls-overlay']`, `launch_handler: { client_mode: 'focus-existing' }`, `prefer_related_applications: false`, maskable/any icons, and app shortcuts.
+- Manifest includes `id`, `name`, `short_name`, `lang: 'en'`, `dir: 'ltr'`, `display: 'standalone'`, `display_override: ['standalone', 'window-controls-overlay']`, `launch_handler: { client_mode: 'focus-existing' }`, `prefer_related_applications: false`, maskable/any icons, and app shortcuts. The `any` icons are transparent, for computers. The maskable ones and the Apple icon keep a background, because phones add their own behind a transparent icon.
 - Workbox cleans outdated caches (`cleanupOutdatedCaches: true`), caches static shell assets and Google Fonts, and explicitly excludes `/api/*` from navigation fallback and caching so sensitive/authenticated responses are never blindly cached.
 - Custom Service Worker extension handles:
   - Declarative `web_push: 8030` and traditional Web Push payloads with `dir`, `lang`, `tag`/`renotify`, `requireInteraction`, and action buttons.
