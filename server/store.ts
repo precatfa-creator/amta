@@ -12,6 +12,7 @@ import type {
   ScheduleItem,
 } from '../src/types.ts';
 import { DEFAULT_TIMEZONE, addDays, getZonedNow } from '../src/lib/timezone.ts';
+import { trashExpiresAt } from '../src/lib/trash.ts';
 
 export interface PushSubscriptionRecord {
   id: string;
@@ -76,6 +77,8 @@ export interface StoreSchema {
   swErrors: SwErrorEntry[];
   metrics: MetricsCounters;
   deliveredReminderKeys: Record<string, string>; // key -> ISO timestamp
+  /** Items removed for good, id -> ISO timestamp. Keeps old offline edits from bringing them back. */
+  purgedItemIds: Record<string, string>;
   auth: AuthState;
   updatedAt: string;
 }
@@ -446,12 +449,15 @@ function createInitialStore(): StoreSchema {
     swErrors: [],
     metrics: defaultMetrics(),
     deliveredReminderKeys: {},
+    purgedItemIds: {},
     auth: { passcodeHash: null, createdAt: null },
     updatedAt: now,
   };
 }
 
 class AmtaStore {
+  private batching = false;
+  private saveAfterBatch = false;
   private data: StoreSchema;
 
   constructor() {
@@ -499,6 +505,7 @@ class AmtaStore {
             swErrors: Array.isArray(parsed.swErrors) ? parsed.swErrors : [],
             metrics: { ...defaultMetrics(), ...(parsed.metrics || {}) },
             deliveredReminderKeys: parsed.deliveredReminderKeys || {},
+            purgedItemIds: parsed.purgedItemIds || {},
             auth: parsed.auth || { passcodeHash: null, createdAt: null },
             updatedAt: parsed.updatedAt || new Date().toISOString(),
           };
@@ -520,8 +527,26 @@ class AmtaStore {
   }
 
   save(): void {
+    if (this.batching) {
+      this.saveAfterBatch = true;
+      return;
+    }
     this.data.updatedAt = new Date().toISOString();
     this.persist(this.data);
+  }
+
+  /** Runs many changes but writes the file once, since every save writes all of it. */
+  batch(run: () => void): void {
+    this.batching = true;
+    try {
+      run();
+    } finally {
+      this.batching = false;
+      if (this.saveAfterBatch) {
+        this.saveAfterBatch = false;
+        this.save();
+      }
+    }
   }
 
   getAll(): StoreSchema {
@@ -560,14 +585,46 @@ class AmtaStore {
   deleteItem(id: string): boolean {
     const idx = this.data.items.findIndex((i) => i.id === id);
     if (idx < 0) return false;
-    this.data.items[idx] = {
-      ...this.data.items[idx],
-      deleted: true,
-      updatedAt: new Date().toISOString(),
-    };
+    if (this.data.items[idx].deleted) return true;
+    const now = new Date().toISOString();
+    this.data.items[idx] = { ...this.data.items[idx], deleted: true, deletedAt: now, updatedAt: now };
     this.clearReminderKeysForItem(id);
     this.save();
     return true;
+  }
+
+  /** Deleted items that can still be restored, newest first. */
+  getTrash(): ScheduleItem[] {
+    this.purgeExpiredTrash();
+    return this.data.items
+      .filter((i) => i.deleted)
+      .sort((a, b) => trashExpiresAt(b) - trashExpiresAt(a));
+  }
+
+  purgeExpiredTrash(nowMs = Date.now()): void {
+    this.purgeItems(
+      this.data.items.filter((i) => i.deleted && trashExpiresAt(i) <= nowMs).map((i) => i.id)
+    );
+  }
+
+  /** Removes items for good. Only touches items that are already in the trash. */
+  purgeItems(ids: string[]): void {
+    const wanted = new Set(ids);
+    const purged = this.data.items.filter((i) => i.deleted && wanted.has(i.id));
+    if (purged.length === 0) return;
+    const now = new Date();
+    for (const item of purged) this.data.purgedItemIds[item.id] = now.toISOString();
+    // After a year no device still holds an old change for a purged item.
+    const cutoff = now.getTime() - 365 * 86_400_000;
+    for (const [id, iso] of Object.entries(this.data.purgedItemIds)) {
+      if (Date.parse(iso) < cutoff) delete this.data.purgedItemIds[id];
+    }
+    this.data.items = this.data.items.filter((i) => !(i.deleted && wanted.has(i.id)));
+    this.save();
+  }
+
+  isPurged(id: string): boolean {
+    return id in this.data.purgedItemIds;
   }
 
   clearReminderKeysForItem(itemId: string): void {
@@ -761,7 +818,9 @@ class AmtaStore {
   }
 
   replaceBackup(items: ScheduleItem[], settings?: Partial<AppSettings>): void {
-    this.data.items = items;
+    const imported = new Set(items.map((i) => i.id));
+    const trash = this.data.items.filter((i) => i.deleted && !imported.has(i.id));
+    this.data.items = [...items, ...trash];
     if (settings) {
       this.updateSettings(settings);
     }

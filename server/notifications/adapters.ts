@@ -118,7 +118,7 @@ export class WebPushAdapter implements NotificationChannelAdapter {
             dir,
             navigate: url,
             icon: '/pwa-192x192.png',
-            badge: '/pwa-192x192.png',
+            badge: '/notification-badge-96x96.png',
             tag,
             renotify: true,
             requireInteraction: notification.priority === 'high',

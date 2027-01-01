@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { Language, ResolvedOccurrence } from '../types';
 import { getCategoryStyle } from '../lib/i18n';
-import { ARC, arcPath, arcPoint, arcWindow, describeMoment, pointToMinutes, toFraction } from '../lib/dayArc';
+import { ARC, DAY_MINUTES, LAST_PICKABLE, arcPath, arcPoint, describeMoment, pointToMinutes, toFraction } from '../lib/dayArc';
 import { formatDuration, formatTimeDisplay, minutesToTime } from '../lib/timezone';
 
 interface DayArcProps {
@@ -39,7 +39,7 @@ function useSunrise(target: number): number {
 }
 
 /**
- * The day as the sun's path, taken from the Amta logo. Events are marked along it, and
+ * The day as the sun's path, drawn as an arc. Events are marked along it, and
  * dragging anywhere on the path answers "am I free then?".
  */
 export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, onAdd, onEdit }) => {
@@ -48,8 +48,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
   const [probe, setProbe] = useState<number | null>(null);
 
   const timed = useMemo(() => occurrences.filter((o) => o.startMinutes !== null), [occurrences]);
-  const range = useMemo(() => arcWindow(timed, nowMinutes), [timed, nowMinutes]);
-  const nowFraction = useSunrise(nowMinutes === null ? 0 : toFraction(nowMinutes, range));
+  const nowFraction = useSunrise(nowMinutes === null ? 0 : toFraction(nowMinutes));
 
   const shownMinutes = probe ?? nowMinutes;
   const status = shownMinutes === null ? null : describeMoment(timed, shownMinutes);
@@ -84,35 +83,33 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
     const rect = svgRef.current!.getBoundingClientRect();
     const scale = ARC.width / rect.width;
     setProbe(
-      pointToMinutes((e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale, range, isAr)
+      pointToMinutes((e.clientX - rect.left) * scale, (e.clientY - rect.top) * scale)
     );
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const forward = isAr ? 'ArrowLeft' : 'ArrowRight';
-    const back = isAr ? 'ArrowRight' : 'ArrowLeft';
     const step =
-      e.key === forward || e.key === 'ArrowUp' ? 15 : e.key === back || e.key === 'ArrowDown' ? -15 : 0;
+      e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 15 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -15 : 0;
     if (e.key === 'Escape') setProbe(null);
     if (step === 0) return;
     e.preventDefault();
-    const from = Math.round((shownMinutes ?? range.start) / 15) * 15;
-    setProbe(Math.max(range.start, Math.min(range.end - 15, from + step)));
+    const from = Math.round((shownMinutes ?? 0) / 15) * 15;
+    setProbe(Math.max(0, Math.min(LAST_PICKABLE, from + step)));
   };
 
-  const sun = arcPoint(nowFraction, isAr);
-  const knob = probe === null ? null : arcPoint(toFraction(probe, range), isAr);
+  const sun = arcPoint(nowFraction);
+  const knob = probe === null ? null : arcPoint(toFraction(probe));
   const busy = status !== null && status.busyWith.length > 0;
 
   return (
     <section
       aria-label={isAr ? 'قوس اليوم' : 'Day arc'}
-      className="flex flex-col items-center rounded-2xl border border-border-hair bg-surface px-3 pt-4 pb-4 sm:px-6 sm:pt-5"
+      className="flex h-full flex-col items-center justify-center rounded-2xl border border-border-hair bg-surface px-3 pt-4 pb-4 sm:px-6 sm:pt-5"
     >
       <div className="relative w-full max-w-[440px]">
         <svg ref={svgRef} viewBox={`0 0 ${ARC.width} ${ARC.height}`} className="block w-full select-none">
           <path
-            d={arcPath(0, 1, isAr)}
+            d={arcPath(0, 1)}
             fill="none"
             stroke="var(--amta-surface-subtle)"
             strokeWidth="12"
@@ -120,7 +117,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
           />
           {nowMinutes !== null && nowFraction > 0 && (
             <path
-              d={arcPath(0, nowFraction, isAr)}
+              d={arcPath(0, nowFraction)}
               fill="none"
               stroke="var(--amta-border)"
               strokeWidth="12"
@@ -132,7 +129,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             return (
               <path
                 key={o.occurrenceId}
-                d={arcPath(toFraction(o.startMinutes!, range), toFraction(o.endMinutes!, range), isAr)}
+                d={arcPath(toFraction(o.startMinutes!), toFraction(o.endMinutes!))}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="12"
@@ -141,7 +138,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             );
           })}
 
-          {/* Water line from the logo */}
+          {/* Water line */}
           <path
             d="M6 173c14-7 28-7 42 0s28 7 42 0 28-7 42 0 28 7 42 0 28-7 42 0 28 7 42 0 28-7 42 0 28 7 42 0"
             fill="none"
@@ -168,7 +165,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
           )}
 
           <path
-            d={arcPath(0, 1, isAr)}
+            d={arcPath(0, 1)}
             fill="none"
             stroke="transparent"
             strokeWidth="46"
@@ -176,9 +173,9 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             tabIndex={0}
             role="slider"
             aria-label={isAr ? 'فحص وقت في هذا اليوم' : 'Check a time on this day'}
-            aria-valuemin={range.start}
-            aria-valuemax={range.end}
-            aria-valuenow={shownMinutes ?? range.start}
+            aria-valuemin={0}
+            aria-valuemax={DAY_MINUTES - 1}
+            aria-valuenow={shownMinutes ?? 0}
             aria-valuetext={`${headline}، ${statusText}`}
             onKeyDown={onKeyDown}
             onPointerDown={(e) => {
@@ -206,8 +203,13 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
         </div>
       </div>
 
-      <div className="flex min-h-10 w-full max-w-[440px] items-center justify-between gap-3 text-xs text-ink-muted tabular-nums">
-        <span>{time(range.start)}</span>
+      {/* Reversed in Arabic so midnight stays on the left, under the start of the arc. */}
+      <div
+        className={`flex min-h-10 w-full max-w-[440px] items-center justify-between gap-3 text-xs text-ink-muted tabular-nums ${
+          isAr ? 'flex-row-reverse' : ''
+        }`}
+      >
+        <span>{time(0)}</span>
         {busy ? (
           <button
             type="button"
@@ -221,7 +223,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             <button
               type="button"
               onClick={() => onAdd(minutesToTime(probe))}
-              className="flex items-center gap-1.5 rounded-xl bg-sage px-3.5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B]"
+              className="btn-primary flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               {isAr ? 'أضف هنا' : 'Add here'}
@@ -229,7 +231,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             <button
               type="button"
               onClick={() => setProbe(null)}
-              className="rounded-xl px-2.5 py-2 text-sm text-ink-muted hover:bg-surface-subtle hover:text-ink"
+              className="rounded-full px-2.5 py-2 text-sm text-ink-muted hover:bg-surface-subtle hover:text-ink"
             >
               {nowMinutes !== null ? (isAr ? 'الآن' : 'Now') : isAr ? 'إلغاء' : 'Clear'}
             </button>
@@ -241,7 +243,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             </span>
           )
         )}
-        <span>{range.end === 24 * 60 ? (isAr ? '12:00 ص' : '12:00 AM') : time(range.end)}</span>
+        <span>{time(DAY_MINUTES - 1)}</span>
       </div>
     </section>
   );

@@ -3,9 +3,9 @@ import {
   Check,
   CheckCircle2,
   CornerUpLeft,
+  ListTodo,
   MessageSquareText,
   Plus,
-  Sparkles,
   Trash2,
   User,
   X,
@@ -168,7 +168,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-amta-modal flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border-hair bg-surface shadow-[0_24px_60px_rgba(15,20,17,0.22)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:rounded-2xl">
+      <div className="animate-amta-modal flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border-hair bg-surface shadow-[0_24px_60px_rgba(23,23,26,0.22)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)] sm:rounded-2xl">
         {/* Mobile grab handle */}
         <div className="flex shrink-0 justify-center pt-2.5 sm:hidden" aria-hidden="true">
           <div className="h-1 w-10 rounded-full bg-border-hair" />
@@ -184,7 +184,9 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
               <p className="text-[11px] font-semibold uppercase tracking-wide text-sage">
                 {isAr ? 'تم الإنجاز' : 'Marked done'}
               </p>
-              <h2 className="mt-0.5 truncate text-base font-semibold text-ink">{item.title}</h2>
+              <h2 dir="auto" className={`mt-0.5 truncate text-base font-semibold text-ink ${isAr ? 'text-right' : 'text-left'}`}>
+                {item.title}
+              </h2>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
                 <span className="inline-flex items-center gap-1">
                   <span className={`h-1.5 w-1.5 rounded-full ${cat.dot}`} aria-hidden="true" />
@@ -208,7 +210,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
             type="button"
             onClick={onClose}
             aria-label={t.actions.close}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -239,7 +241,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
                     key={chip}
                     type="button"
                     onClick={() => setSelectedOutcome(active ? '' : chip)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                       active
                         ? 'border-sage/35 bg-sage-soft text-sage'
                         : 'border-border-hair bg-canvas text-ink-muted hover:border-sage/35 hover:text-ink'
@@ -268,7 +270,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
           <div className="space-y-3 border-t border-border-hair pt-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-                <Sparkles className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
+                <ListTodo className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
                 <span>
                   {isAr ? 'مهام أو خطوات تالية جديدة' : 'Add follow-up tasks or next steps'}
                 </span>
@@ -319,7 +321,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
                         key={ft}
                         type="button"
                         onClick={() => setDraftType(ft)}
-                        className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                        className={`rounded-full border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
                           active
                             ? 'border-sage/35 bg-sage-soft text-sage'
                             : 'border-border-hair bg-surface text-ink-muted hover:text-ink'
@@ -348,7 +350,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
                     type="button"
                     disabled={!draftTitle.trim()}
                     onClick={addDraftToQueue}
-                    className="flex h-9 items-center gap-1 rounded-xl bg-surface-subtle px-2.5 text-xs font-medium text-ink transition-colors hover:bg-sage hover:text-white disabled:opacity-40 dark:hover:text-[#0D151B] whitespace-nowrap"
+                    className="flex h-9 items-center gap-1 rounded-full bg-surface-subtle px-2.5 text-xs font-medium text-ink transition-colors hover:bg-sage hover:text-white disabled:opacity-40 dark:hover:text-brand-ink whitespace-nowrap"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{isAr ? 'أضف' : 'Add'}</span>
@@ -378,7 +380,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
                       type="button"
                       onClick={() => removeFollowUp(fu.id)}
                       aria-label={t.actions.delete}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-coral-soft hover:text-coral"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-coral-soft hover:text-coral"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -397,7 +399,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
             onClick={() => {
               void onUndoComplete(item).finally(onClose);
             }}
-            className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-50 whitespace-nowrap"
+            className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-50 whitespace-nowrap"
           >
             <CornerUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isAr ? 'تراجع' : 'Undo'}</span>
@@ -407,7 +409,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-border-hair bg-surface px-3.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+              className="btn-secondary px-3.5 py-2 text-xs font-medium whitespace-nowrap"
             >
               {isAr ? 'تخطي' : 'Skip'}
             </button>
@@ -415,7 +417,7 @@ export const CompletionFeedbackModal: React.FC<CompletionFeedbackModalProps> = (
               type="button"
               disabled={saving || !hasAnyContent}
               onClick={() => void handleSave()}
-              className="flex items-center gap-1.5 rounded-xl bg-sage px-4 py-2 text-xs font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-45 dark:text-[#0D151B] whitespace-nowrap"
+              className="btn-primary flex items-center gap-1.5 px-4 py-2 text-xs font-medium whitespace-nowrap"
             >
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
               <span>

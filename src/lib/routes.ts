@@ -16,6 +16,7 @@ const APP_VIEWS: readonly AppView[] = [
   'priorities',
   'people',
   'help',
+  'trash',
   'settings',
 ];
 

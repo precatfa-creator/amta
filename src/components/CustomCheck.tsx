@@ -51,7 +51,7 @@ export const CustomCheckbox: React.FC<CustomCheckboxProps> = ({
           aria-hidden="true"
           className={`flex items-center justify-center border-[1.5px] transition-all duration-150 ease-out peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sage ${boxSize} ${shapeClass} ${
             checked
-              ? 'border-sage bg-sage text-white shadow-[0_1px_4px_rgba(29,111,150,0.28)] dark:text-[#0D151B] dark:shadow-[0_1px_6px_rgba(95,184,220,0.25)]'
+              ? 'border-sage bg-sage text-white shadow-[0_1px_4px_rgba(23,23,26,0.28)] dark:text-brand-ink dark:shadow-[0_1px_6px_rgba(203,194,230,0.25)]'
               : 'border-border-hair bg-surface group-hover:border-sage/60 group-hover:bg-sage-soft/50'
           }`}
         >
@@ -127,8 +127,8 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
         <span
           className={`pointer-events-none absolute start-0.5 rounded-full shadow-sm transition-transform duration-200 ease-out ${thumbSize} ${translate} ${
             checked
-              ? 'bg-white dark:bg-[#0D151B]'
-              : 'bg-white dark:bg-[#96B2C2]'
+              ? 'bg-white dark:bg-brand-ink'
+              : 'bg-white dark:bg-ink-muted'
           }`}
         />
       </span>

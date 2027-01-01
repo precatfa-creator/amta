@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
+  ArrowUp,
   AtSign,
   Calendar,
+  CalendarRange,
   Check,
+  CheckCheck,
   Clock,
   Copy,
   ListPlus,
@@ -14,11 +18,14 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Send,
+  Search,
   Slash,
+  Sunrise,
   Tag,
   User,
+  Users,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { AppSettings, ChatMessage, ScheduleItem } from '../types';
 import {
   ITEM_CATEGORIES,
@@ -32,9 +39,29 @@ import {
   SLASH_COMMANDS,
   buildLocalMentionFallback,
   runLocalSlashCommand,
+  type LocalCommandResult,
 } from '../lib/assistantCommands';
+import { answerSuggestedQuestion, getSuggestedQuestions } from '../lib/assistantQuestions';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { formatDateLabel, formatDuration, formatTimeDisplay } from '../lib/timezone';
+import { AmtaLoader } from './AmtaLoader';
 import { AmtaLogo } from './AmtaLogo';
+
+/** One-tap shortcuts above the message box. */
+const QUICK_COMMANDS: Array<{ command: string; icon: LucideIcon }> = [
+  { command: '/today', icon: Sunrise },
+  { command: '/tomorrow', icon: Calendar },
+  { command: '/week', icon: CalendarRange },
+  { command: '/free', icon: Clock },
+  { command: '/overdue', icon: AlertTriangle },
+  { command: '/people', icon: Users },
+];
+
+/** Plain name of a command, or null when the text is not exactly a command. */
+function commandLabel(text: string, isAr: boolean): string | null {
+  const found = SLASH_COMMANDS.find((c) => c.command === text);
+  return found ? (isAr ? found.labelAr : found.labelEn) : null;
+}
 
 interface AssistantViewProps {
   items: ScheduleItem[];
@@ -88,7 +115,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
         <strong key={key++} className="font-bold text-ink">
-          {token.slice(2, -2)}
+          <bdi>{token.slice(2, -2)}</bdi>
         </strong>
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
@@ -276,7 +303,8 @@ function RichAssistantContent({ content }: { content: string }) {
   }, [content]);
 
   return (
-    <div className="space-y-3 text-[16px] leading-[1.78] text-ink sm:text-[17px]">
+    // The reply reads in its own language, whatever language the app is in.
+    <div dir="auto" className="space-y-3 text-[16px] leading-[1.78] text-ink sm:text-[17px]">
       {blocks.map((block, idx) => {
         if (block.kind === 'h1') {
           return (
@@ -370,7 +398,7 @@ function RichAssistantContent({ content }: { content: string }) {
                   <span
                     className={`mt-1.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[6px] border-[1.5px] ${
                       item.checked
-                        ? 'border-sage bg-sage text-white dark:text-[#0D151B]'
+                        ? 'border-sage bg-sage text-white dark:text-brand-ink'
                         : 'border-border-hair bg-surface'
                     }`}
                     aria-hidden="true"
@@ -429,6 +457,7 @@ function RichAssistantContent({ content }: { content: string }) {
 }
 
 function detectTrigger(text: string, caret: number): TriggerState {
+  if (caret < 0) return null;
   const before = text.slice(0, caret);
 
   // Slash command only at the start of the message (no spaces yet)
@@ -491,36 +520,6 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       isAr
         ? ['أراجع جدولك الآن…', 'أفحص الأوقات المتاحة…', 'أتحقق من وعودك والتزاماتك…']
         : ['Scanning your timeline…', 'Checking open windows…', 'Weighing your promises…'],
-    [isAr]
-  );
-
-  const quickBarPills = useMemo(
-    () =>
-      isAr
-        ? [
-            { label: '/today', prompt: '/today' },
-            { label: '/tomorrow', prompt: '/tomorrow' },
-            { label: '/week', prompt: '/week' },
-            { label: '/free', prompt: '/free' },
-            { label: '/overdue', prompt: '/overdue' },
-            { label: '/people', prompt: '/people' },
-          ]
-        : [
-            { label: '/today', prompt: '/today' },
-            { label: '/tomorrow', prompt: '/tomorrow' },
-            { label: '/week', prompt: '/week' },
-            { label: '/free', prompt: '/free' },
-            { label: '/overdue', prompt: '/overdue' },
-            { label: '/people', prompt: '/people' },
-          ],
-    [isAr]
-  );
-
-  const followUpSuggestions = useMemo(
-    () =>
-      isAr
-        ? ['/free', '/week', '/overdue', '/people']
-        : ['/free', '/week', '/overdue', '/people'],
     [isAr]
   );
 
@@ -701,6 +700,8 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     }, 10);
   };
 
+  const questions = useMemo(() => getSuggestedQuestions(items, lang), [items, lang]);
+
   const sendMessage = async (textToSend?: string) => {
     const clean = (textToSend ?? input).trim();
     if (!clean || loading) return;
@@ -710,8 +711,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     setShowQuickPrompts(false);
     setLastUserText(clean);
 
-    // Handle local slash commands immediately (works even offline or without GEMINI_API_KEY!)
-    const localCmd = runLocalSlashCommand(clean, items, settings);
+    // Commands and the suggested questions are answered here, so they work offline and without an AI key.
+    const question = questions.find((q) => q.text === clean);
+    const localCmd: LocalCommandResult | null = question
+      ? { reply: answerSuggestedQuestion(question.id, items, settings), suggestedAction: null }
+      : runLocalSlashCommand(clean, items, settings);
     if (localCmd) {
       if (localCmd.clearChat) {
         setMessages([]);
@@ -799,7 +803,16 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           },
         ]);
       } else {
-        const rawErr = (err as Error)?.message || '';
+        const serverErr = (err as Error)?.message || '';
+        const rawErr = /GEMINI_API_KEY/.test(serverErr)
+          ? isAr
+            ? 'لم يُفعَّل المساعد الذكي بعد. أضف مفتاح Gemini إلى ملف `.env` ثم أعد تشغيل الخادم.'
+            : 'The AI assistant is not set up yet. Add your Gemini key to the `.env` file, then restart the server.'
+          : serverErr === 'GEMINI_NO_CREDIT'
+            ? isAr
+              ? 'نفد رصيد حساب Gemini. أضف رصيداً من Google AI Studio ثم حاول مرة أخرى.'
+              : 'Your Gemini account is out of credit. Add funds in Google AI Studio, then try again.'
+            : serverErr;
         const slashHint = isAr
           ? '\n\n> جرّب الأوامر السريعة مثل `/today` أو `/week` أو `/free` أو `/overdue` أو `/people` أو `/add` — تعمل فوراً من جدولك مباشرة.'
           : '\n\n> Try instant commands like `/today`, `/week`, `/free`, `/overdue`, `/people`, or `/add` — they work directly from your schedule.';
@@ -912,18 +925,19 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     }
   };
 
-  const suggestionIcons = [Calendar, Clock, Clock, User, RefreshCw, Calendar];
+  const isPhone = useMediaQuery('(max-width: 639px)');
+  const suggestionIcons = [Calendar, Clock, Users, Search, CheckCheck, RefreshCw];
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-52px-4.75rem-12px-env(safe-area-inset-bottom))] min-h-[380px] max-w-4xl flex-col md:h-[calc(100dvh-3rem)]">
-      {/* Header + instant slash command quick bar */}
+      {/* Header */}
       <div className="shrink-0 pb-3 sm:pb-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">
               {t.assistant.title}
             </h1>
-            <p className="mt-0.5 text-sm text-ink-muted">{t.assistant.subtitle}</p>
+            <p className="mt-0.5 text-sm text-ink-muted max-sm:hidden">{t.assistant.subtitle}</p>
           </div>
           {messages.length > 0 && (
             <button
@@ -932,7 +946,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                 setMessages([]);
                 setShowQuickPrompts(false);
               }}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border-hair bg-surface px-3.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:border-sage/40 hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+              className="btn-secondary flex shrink-0 items-center gap-1.5 px-3.5 py-2 text-xs font-medium whitespace-nowrap"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.assistant.clearChat}</span>
@@ -940,20 +954,6 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           )}
         </div>
 
-        {/* One-tap slash command pills */}
-        <div className="amta-scroll mt-3 flex items-center gap-2 overflow-x-auto pb-0.5">
-          {quickBarPills.map((pill) => (
-            <button
-              key={pill.label}
-              type="button"
-              disabled={loading}
-              onClick={() => void sendMessage(pill.prompt)}
-              className="shrink-0 rounded-xl border border-border-hair bg-surface px-3 py-1.5 font-mono text-xs font-semibold text-sage transition-all hover:-translate-y-0.5 hover:border-sage/45 hover:bg-sage-soft disabled:opacity-50 whitespace-nowrap"
-            >
-              {pill.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Conversation thread container */}
@@ -961,51 +961,50 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         <div
           ref={threadRef}
           onScroll={handleThreadScroll}
+          role="log"
           className="amta-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7"
         >
           {messages.length === 0 ? (
             <div className="flex min-h-full flex-col items-center justify-center py-4 text-center">
-              <div className="relative flex items-center justify-center">
-                <span
-                  className="animate-amta-ripple absolute h-16 w-16 rounded-2xl bg-sage-soft"
-                  aria-hidden="true"
-                />
-                <AmtaLogo size={48} className="relative shadow-sm" />
-              </div>
+              <AmtaLogo lang={lang} size={72} />
               <h2 className="mt-5 text-xl font-bold text-ink sm:text-2xl">
                 {t.assistant.emptyHeading}
               </h2>
-              <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-ink-muted">
+              <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-ink-muted max-sm:hidden">
                 {t.assistant.emptyDesc}
               </p>
 
-              <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-ink-faint">
+              <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-ink-faint max-sm:hidden">
                 <span>{isAr ? 'اكتب' : 'Type'}</span>
-                <span className="rounded-lg bg-sky-soft px-2 py-0.5 font-mono font-semibold text-sky">
+                <span className="rounded-full bg-sage-soft px-2.5 py-0.5 font-mono font-semibold text-sage">
                   /
                 </span>
                 <span>{isAr ? 'للأوامر السريعة أو' : 'for commands or'}</span>
-                <span className="rounded-lg bg-lavender-soft px-2 py-0.5 font-mono font-semibold text-lavender">
+                <span className="rounded-full bg-sage-soft px-2.5 py-0.5 font-mono font-semibold text-sage">
                   @
                 </span>
                 <span>{isAr ? 'للإشارة إلى شخص أو تصنيف' : 'to mention people & categories'}</span>
               </p>
 
               <div className="mt-7 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {t.assistant.suggestions.map((suggestion, idx) => {
+                {questions.map(({ id, text }, idx) => {
                   const Icon = suggestionIcons[idx % suggestionIcons.length];
                   return (
                     <button
-                      key={suggestion}
+                      key={id}
                       type="button"
                       style={{ animationDelay: `${Math.min(idx * 45, 270)}ms` }}
-                      onClick={() => void sendMessage(suggestion)}
-                      className="animate-amta-stagger group flex items-center gap-3 rounded-2xl border border-border-hair bg-canvas px-4 py-3 text-start text-[14.5px] font-medium text-ink transition-all hover:-translate-y-0.5 hover:border-sage/45 hover:bg-sage-soft/55"
+                      onClick={() => void sendMessage(text)}
+                      className={`animate-amta-stagger group petal flex items-center gap-3 border border-border-hair bg-canvas px-4 py-3 text-start text-[14.5px] font-medium text-ink transition-colors hover:border-sage/45 hover:bg-sage-soft/55 ${
+                        idx >= 3 ? 'max-sm:hidden' : ''
+                      }`}
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-sage transition-colors group-hover:bg-sage group-hover:text-white dark:group-hover:text-[#0D151B]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface text-sage transition-colors group-hover:bg-sage group-hover:text-white dark:group-hover:text-brand-ink">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
-                      <span className="min-w-0 flex-1 leading-snug">{suggestion}</span>
+                      <span className="min-w-0 flex-1 leading-snug">
+                        <bdi>{text}</bdi>
+                      </span>
                     </button>
                   );
                 })}
@@ -1013,10 +1012,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             </div>
           ) : (
             <div className="space-y-6">
-              {messages.map((msg, msgIdx) => {
-                const isLastAssistant =
-                  msg.role === 'assistant' && !msg.isError && msgIdx === messages.length - 1;
-
+              {messages.map((msg) => {
                 return (
                   <div
                     key={msg.id}
@@ -1030,22 +1026,22 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                       }`}
                     >
                       {msg.role === 'assistant' && (
-                        <AmtaLogo size={26} className="mb-1 shrink-0" />
+                        <AmtaLogo lang={lang} size={26} className="mb-1 shrink-0" />
                       )}
                       <div
-                        className={`rounded-2xl px-5 py-4 ${
+                        className={`px-5 ${
                           msg.role === 'user'
-                            ? 'bg-sage text-[15.5px] leading-relaxed text-white shadow-sm dark:text-[#0D151B] sm:text-[16px]'
+                            ? 'rounded-[1.25rem] rounded-ee-md bg-sage py-3 text-[15.5px] leading-relaxed text-white shadow-sm dark:text-brand-ink sm:text-[16px]'
                             : msg.isError
-                              ? 'border border-coral/30 bg-coral-soft text-[15px] leading-relaxed text-coral'
-                              : 'w-full border border-border-hair/85 bg-canvas/85 shadow-[0_2px_12px_rgba(18,35,46,0.03)]'
+                              ? 'petal border border-coral/30 py-4 bg-coral-soft text-[15px] leading-relaxed text-coral'
+                              : 'petal w-full border border-border-hair/85 py-4 bg-canvas/85 shadow-[0_2px_12px_rgba(23,23,26,0.03)]'
                         }`}
                       >
                         {msg.role === 'assistant' ? (
                           <RichAssistantContent content={msg.content} />
                         ) : (
-                          <p className="whitespace-pre-wrap">
-                            {msg.content}
+                          <p dir="auto" className="whitespace-pre-wrap">
+                            {commandLabel(msg.content, isAr) ?? msg.content}
                           </p>
                         )}
                       </div>
@@ -1063,7 +1059,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                           type="button"
                           onClick={() => void handleCopy(msg.id, msg.content)}
                           aria-label={isAr ? 'نسخ الرد' : 'Copy reply'}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-faint transition-colors hover:bg-surface-subtle hover:text-ink"
+                          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-ink-faint transition-colors hover:bg-surface-subtle hover:text-ink"
                         >
                           {copiedId === msg.id ? (
                             <>
@@ -1084,7 +1080,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                         <button
                           type="button"
                           onClick={() => void sendMessage(lastUserText)}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-coral transition-colors hover:bg-coral-soft"
+                          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-medium text-coral transition-colors hover:bg-coral-soft"
                         >
                           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{isAr ? 'إعادة المحاولة' : 'Retry'}</span>
@@ -1097,7 +1093,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                       const action = msg.suggestedAction;
                       const cat = getCategoryStyle(action.item.category);
                       return (
-                        <div className="animate-amta-stagger ms-9 mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border-hair bg-canvas shadow-sm">
+                        <div className="animate-amta-stagger ms-9 mt-3 w-[calc(100%-2.25rem)] max-w-md overflow-hidden rounded-2xl border border-border-hair bg-canvas shadow-sm">
                           <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
@@ -1110,7 +1106,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                                 <span>{getCategoryLabel(action.item.category, lang)}</span>
                               </div>
                               <p className="mt-1.5 text-base font-semibold text-ink">
-                                {action.item.title}
+                                <bdi>{action.item.title}</bdi>
                               </p>
                               <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted tabular-nums">
                                 <span className="inline-flex items-center gap-1">
@@ -1159,7 +1155,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => onReviewSuggestedItem(buildSuggestedItem(action))}
-                                    className="flex items-center gap-1.5 rounded-xl border border-border-hair bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+                                    className="btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap"
                                   >
                                     <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span>{t.actions.edit}</span>
@@ -1168,7 +1164,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleConfirmAction(msg.id, action)}
-                                  className="flex items-center gap-1.5 rounded-xl bg-sage px-3.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B] whitespace-nowrap"
+                                  className="btn-primary flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap"
                                 >
                                   <Plus className="h-3.5 w-3.5" />
                                   <span>{t.actions.confirmAdd}</span>
@@ -1180,21 +1176,6 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                       );
                     })()}
 
-                    {/* Follow-up slash chips */}
-                    {isLastAssistant && !loading && (
-                      <div className="animate-amta-in ms-9 mt-2.5 flex flex-wrap gap-1.5">
-                        {followUpSuggestions.map((chip) => (
-                          <button
-                            key={chip}
-                            type="button"
-                            onClick={() => void sendMessage(chip)}
-                            className="rounded-lg border border-border-hair bg-surface px-2.5 py-1 font-mono text-xs font-medium text-ink-muted transition-all hover:border-sage/45 hover:bg-sage-soft/70 hover:text-sage"
-                          >
-                            {chip}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -1202,22 +1183,10 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
               {/* Animated thinking indicator */}
               {loading && (
                 <div className="animate-amta-msg flex items-end gap-2.5">
-                  <AmtaLogo size={26} className="mb-1 shrink-0" />
-                  <div className="flex items-center gap-3 rounded-2xl border border-border-hair/80 bg-canvas px-5 py-4">
-                    <div className="flex items-center gap-1.5" aria-hidden="true">
-                      <span
-                        className="animate-amta-wave h-2 w-2 rounded-full bg-sage"
-                        style={{ animationDelay: '0ms' }}
-                      />
-                      <span
-                        className="animate-amta-wave h-2 w-2 rounded-full bg-sage"
-                        style={{ animationDelay: '160ms' }}
-                      />
-                      <span
-                        className="animate-amta-wave h-2 w-2 rounded-full bg-sage"
-                        style={{ animationDelay: '320ms' }}
-                      />
-                    </div>
+                  <span className="mb-1 flex shrink-0">
+                    <AmtaLoader lang={lang} size={26} />
+                  </span>
+                  <div className="petal border border-border-hair/80 bg-canvas px-5 py-3.5">
                     <span className="text-[15px] text-ink-muted">
                       {thinkingPhrases[thinkingIdx]}
                     </span>
@@ -1244,19 +1213,36 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
       {/* Expandable mid-chat prompt tray */}
       {showQuickPrompts && messages.length > 0 && (
-        <div className="animate-amta-popover mt-2 flex shrink-0 flex-wrap gap-1.5 rounded-xl border border-border-hair bg-surface p-2.5">
-          {t.assistant.suggestions.map((suggestion) => (
+        <div className="animate-amta-popover mt-2 flex shrink-0 flex-wrap gap-1.5 rounded-2xl border border-border-hair bg-surface p-2.5">
+          {questions.map(({ id, text }) => (
             <button
-              key={suggestion}
+              key={id}
               type="button"
-              onClick={() => void sendMessage(suggestion)}
-              className="rounded-lg border border-border-hair bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-sage/45 hover:bg-sage-soft/60 hover:text-sage"
+              onClick={() => void sendMessage(text)}
+              className="btn-secondary px-3 py-1.5 text-xs font-medium"
             >
-              {suggestion}
+              <bdi>{text}</bdi>
             </button>
           ))}
         </div>
       )}
+
+      {/* One-tap shortcuts, next to where the thumb already is */}
+      <div className="no-scrollbar mt-2.5 flex shrink-0 items-center gap-2 overflow-x-auto sm:mt-3">
+        {QUICK_COMMANDS.map(({ command, icon: Icon }) => (
+          <button
+            key={command}
+            type="button"
+            disabled={loading}
+            title={command}
+            onClick={() => void sendMessage(command)}
+            className="btn-secondary flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-xs font-medium whitespace-nowrap"
+          >
+            <Icon className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
+            <span>{commandLabel(command, isAr)}</span>
+          </button>
+        ))}
+      </div>
 
       {/* Composer with live @ mentions & / slash command popups */}
       <form
@@ -1264,14 +1250,14 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           e.preventDefault();
           void sendMessage();
         }}
-        className="relative mt-2.5 shrink-0 sm:mt-3"
+        className="relative mt-2 shrink-0"
       >
         {/* Slash Commands autocomplete popup */}
         {trigger?.kind === 'slash' && slashMatches.length > 0 && (
           <div
             role="listbox"
             aria-label={isAr ? 'الأوامر السريعة' : 'Slash commands'}
-            className="animate-amta-popover absolute inset-x-0 bottom-full z-40 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border-hair bg-surface-elevated p-1.5 shadow-[0_16px_42px_rgba(18,35,46,0.16)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)]"
+            className="animate-amta-popover absolute inset-x-0 bottom-full z-40 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border-hair bg-surface-elevated p-1.5 shadow-[0_16px_42px_rgba(23,23,26,0.16)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)]"
           >
             <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
               {isAr ? 'الأوامر السريعة' : 'Slash commands'}
@@ -1319,7 +1305,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           <div
             role="listbox"
             aria-label={isAr ? 'إشارات (@)' : 'Mentions (@)'}
-            className="animate-amta-popover absolute inset-x-0 bottom-full z-40 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border-hair bg-surface-elevated p-1.5 shadow-[0_16px_42px_rgba(18,35,46,0.16)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)]"
+            className="animate-amta-popover absolute inset-x-0 bottom-full z-40 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border-hair bg-surface-elevated p-1.5 shadow-[0_16px_42px_rgba(23,23,26,0.16)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)]"
           >
             <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
               {isAr ? 'أشخاص وتصنيفات وعناصر' : 'Mention people, categories & items'}
@@ -1368,65 +1354,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           </div>
         )}
 
-        <div className="flex items-end gap-1.5 rounded-2xl border border-border-hair bg-surface px-2.5 py-2 shadow-sm transition-colors focus-within:border-sage focus-within:ring-2 focus-within:ring-sage/12 sm:gap-2 sm:px-3.5 sm:py-2.5">
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowQuickPrompts((s) => !s)}
-              aria-label={isAr ? 'اقتراحات سريعة' : 'Quick prompts'}
-              aria-expanded={showQuickPrompts}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                showQuickPrompts
-                  ? 'bg-sage-soft text-sage'
-                  : 'text-ink-muted hover:bg-surface-subtle hover:text-ink'
-              }`}
-            >
-              <ListPlus className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => insertPrefixChar('/')}
-            aria-label={isAr ? 'أوامر سريعة (/)' : 'Slash commands (/)'}
-            title={isAr ? 'أوامر سريعة (/)' : 'Slash commands (/)'}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-sky-soft hover:text-sky"
-          >
-            <Slash className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => insertPrefixChar('@')}
-            aria-label={isAr ? 'إشارة (@)' : 'Mention (@)'}
-            title={isAr ? 'إشارة (@)' : 'Mention (@)'}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-lavender-soft hover:text-lavender"
-          >
-            <AtSign className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleVoice}
-            aria-label={listening ? t.actions.stopListening : t.actions.listen}
-            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
-              listening
-                ? 'bg-coral-soft text-coral'
-                : 'text-ink-muted hover:bg-surface-subtle hover:text-ink'
-            }`}
-          >
-            {listening && (
-              <span
-                className="animate-amta-ripple absolute inset-0 rounded-xl border border-coral/50"
-                aria-hidden="true"
-              />
-            )}
-            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-          </button>
-
+        <div className="rounded-3xl border border-border-hair bg-surface shadow-sm transition-colors focus-within:border-sage focus-within:ring-2 focus-within:ring-sage/12">
           <textarea
             ref={textareaRef}
             rows={1}
+            dir={input ? 'auto' : undefined}
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
@@ -1476,26 +1408,84 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             placeholder={
               listening
                 ? t.assistant.listening
-                : isAr
-                  ? 'اسأل أمتى… أو اكتب / للأوامر أو @ للإشارة'
-                  : 'Ask Amta… or type / for commands, @ to mention'
+                : isPhone
+                  ? isAr
+                    ? 'اسأل أمتى…'
+                    : 'Ask Amta…'
+                  : isAr
+                    ? 'اسأل أمتى… أو اكتب / للأوامر أو @ للإشارة'
+                    : 'Ask Amta… or type / for commands, @ to mention'
             }
             aria-label={t.assistant.placeholder}
-            className="max-h-[148px] min-h-[38px] min-w-0 flex-1 resize-none bg-transparent py-2 text-[15.5px] leading-snug text-ink placeholder:text-ink-faint focus:outline-none sm:text-[16px]"
+            className="block max-h-[148px] min-h-[44px] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15.5px] leading-snug text-ink placeholder:text-ink-faint focus:outline-none sm:text-[16px]"
           />
 
-          <button
-            type="submit"
-            disabled={!input.trim() || loading}
-            aria-label={t.actions.ask}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage text-white transition-all dark:text-[#0D151B] ${
-              input.trim() && !loading
-                ? 'scale-100 opacity-100 hover:opacity-90'
-                : 'scale-95 opacity-40'
-            }`}
-          >
-            <Send className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />
-          </button>
+          <div className="flex items-center gap-1 px-2 pb-2">
+            <button
+              type="button"
+              onClick={() => insertPrefixChar('/')}
+              aria-label={isAr ? 'أوامر سريعة (/)' : 'Slash commands (/)'}
+              title={isAr ? 'أوامر سريعة (/)' : 'Slash commands (/)'}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-sage-soft hover:text-sage"
+            >
+              <Slash className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => insertPrefixChar('@')}
+              aria-label={isAr ? 'إشارة (@)' : 'Mention (@)'}
+              title={isAr ? 'إشارة (@)' : 'Mention (@)'}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-sage-soft hover:text-sage"
+            >
+              <AtSign className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleVoice}
+              aria-label={listening ? t.actions.stopListening : t.actions.listen}
+              className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                listening
+                  ? 'bg-coral-soft text-coral'
+                  : 'text-ink-muted hover:bg-sage-soft hover:text-sage'
+              }`}
+            >
+              {listening && (
+                <span
+                  className="animate-amta-ripple absolute inset-0 rounded-full border border-coral/50"
+                  aria-hidden="true"
+                />
+              )}
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowQuickPrompts((s) => !s)}
+                aria-label={isAr ? 'اقتراحات سريعة' : 'Quick prompts'}
+                aria-expanded={showQuickPrompts}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                  showQuickPrompts
+                    ? 'bg-sage-soft text-sage'
+                    : 'text-ink-muted hover:bg-sage-soft hover:text-sage'
+                }`}
+              >
+                <ListPlus className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+
+            <button
+              type="submit"
+              disabled={!input.trim() || loading}
+              aria-label={t.actions.ask}
+              title={t.actions.ask}
+              className="btn-primary ms-auto flex h-10 w-12 shrink-0 items-center justify-center"
+            >
+              <ArrowUp className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         {voiceNote && <p className="mt-1.5 text-xs text-ink-faint">{voiceNote}</p>}
       </form>

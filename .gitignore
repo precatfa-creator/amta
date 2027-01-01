@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 data/vapid.json
+# Fonts without a license for publishing
+src/assets/fonts/
+dist-server/

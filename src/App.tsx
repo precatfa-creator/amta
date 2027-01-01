@@ -8,6 +8,7 @@ import {
   Flag,
   Shapes,
   Tag,
+  Trash2,
   Users,
   MessageCircle,
   Plus,
@@ -27,6 +28,9 @@ import type {
 } from './types';
 import { DEFAULT_TIMEZONE, formatDateLabel, formatTimeDisplay, getZonedNow } from './lib/timezone';
 import { ITEM_CATEGORIES, ITEM_PRIORITIES, ITEM_TYPES, translations } from './lib/i18n';
+import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { TRASH_DAYS } from './lib/trash';
 import { apiFetch, getClientDeviceId, getSessionToken, setSessionToken } from './lib/api';
 import {
   clearSyncOps,
@@ -52,7 +56,9 @@ import type { ListView } from './lib/facets';
 import { buildPath, parseRoute } from './lib/routes';
 import type { Route } from './lib/routes';
 import { useOnlineStatus } from './hooks/usePWAInstall';
+import { AmtaLoader } from './components/AmtaLoader';
 import { AmtaLogo } from './components/AmtaLogo';
+import { SwipeablePage } from './components/SwipeablePage';
 import { Sidebar } from './components/Sidebar';
 import type { SidebarNavItem } from './components/Sidebar';
 import { TodayView } from './components/TodayView';
@@ -83,6 +89,9 @@ const FacetListView = lazy(() =>
 );
 const HelpView = lazy(() =>
   import('./components/HelpView').then((m) => ({ default: m.HelpView }))
+);
+const TrashView = lazy(() =>
+  import('./components/TrashView').then((m) => ({ default: m.TrashView }))
 );
 
 const SIDEBAR_STORAGE_KEY = 'amta-sidebar-collapsed';
@@ -126,6 +135,21 @@ const FALLBACK_SETTINGS: AppSettings = {
   updatedAt: new Date().toISOString(),
 };
 
+/** Starts from the theme and language index.html already applied, so the first paint does not flip. */
+function loadInitialSettings(): AppSettings {
+  const root = document.documentElement;
+  return {
+    ...FALLBACK_SETTINGS,
+    language: root.lang === 'ar' ? 'ar' : 'en',
+    theme: root.classList.contains('dark') ? 'dark' : 'light',
+  };
+}
+
+/** How long an alert stays on screen. */
+const TOAST_MS = 5000;
+
+const SYNC_BATCH = 200;
+
 export default function App() {
   const isOnline = useOnlineStatus();
 
@@ -137,7 +161,7 @@ export default function App() {
   });
 
   const [items, setItems] = useState<ScheduleItem[]>([]);
-  const [settings, setSettings] = useState<AppSettings>(FALLBACK_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [devices, setDevices] = useState<PushDeviceRecord[]>([]);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
@@ -151,6 +175,7 @@ export default function App() {
   const { view, param: routeParam } = route;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(loadSidebarCollapsed);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const hasBottomTabs = useMediaQuery('(max-width: 767px)');
   const [selectedDate, setSelectedDate] = useState(() => getZonedNow(DEFAULT_TIMEZONE).date);
 
   const [quickAddOpen, setQuickAddOpen] = useState(() => {
@@ -163,12 +188,21 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [completedItemFeedback, setCompletedItemFeedback] = useState<ScheduleItem | null>(null);
-  const [toast, setToast] = useState<{ message: string; onUndo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{ id: number; message: string; onUndo?: () => void } | null>(null);
   const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
 
+  const [confirmation, setConfirmation] = useState<
+    (ConfirmRequest & { resolve: (confirmed: boolean) => void }) | null
+  >(null);
+  const askConfirm = useCallback(
+    (request: ConfirmRequest) =>
+      new Promise<boolean>((resolve) => setConfirmation({ ...request, resolve })),
+    []
+  );
+
   const showToast = useCallback((message: string, onUndo?: () => void) => {
-    setToast({ message, onUndo });
+    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, message, onUndo }));
   }, []);
 
   // Progressive enhancement: smooth View Transitions API + History API route syncing
@@ -230,7 +264,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), toast.onUndo ? 6000 : 2800);
+    const id = window.setTimeout(() => setToast(null), TOAST_MS);
     return () => window.clearTimeout(id);
   }, [toast]);
 
@@ -339,16 +373,24 @@ export default function App() {
     if (ops.length === 0) return;
 
     try {
-      const res = await apiFetch<{
-        processedOpIds: string[];
-        items: ScheduleItem[];
-        settings: AppSettings;
-        notifications: NotificationItem[];
-      }>('/api/sync', {
-        method: 'POST',
-        body: JSON.stringify({ operations: ops }),
-      });
-      await clearSyncOps(res.processedOpIds);
+      const sendBatch = async (operations: typeof ops) => {
+        const reply = await apiFetch<{
+          processedOpIds: string[];
+          items: ScheduleItem[];
+          settings: AppSettings;
+          notifications: NotificationItem[];
+        }>('/api/sync', {
+          method: 'POST',
+          body: JSON.stringify({ operations }),
+        });
+        await clearSyncOps(reply.processedOpIds);
+        return reply;
+      };
+      // Small batches, so a large change never exceeds what the server accepts at once.
+      let res = await sendBatch(ops.slice(0, SYNC_BATCH));
+      for (let i = SYNC_BATCH; i < ops.length; i += SYNC_BATCH) {
+        res = await sendBatch(ops.slice(i, i + SYNC_BATCH));
+      }
       const remaining = await getPendingSyncOps();
       setPendingSyncCount(remaining.length);
       setItems(res.items);
@@ -617,39 +659,6 @@ export default function App() {
     }
   };
 
-  const handleDeleteItem = async (id: string) => {
-    const next = items.filter((i) => i.id !== id);
-    setItems(next);
-    await saveCachedItems(next);
-
-    if (!navigator.onLine) {
-      await enqueueSyncOp({
-        opId: `op-del-${Date.now()}`,
-        entity: 'item',
-        action: 'delete',
-        entityId: id,
-        payload: { id },
-        timestamp: new Date().toISOString(),
-      });
-      setPendingSyncCount((await getPendingSyncOps()).length);
-      return;
-    }
-
-    try {
-      await apiFetch(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    } catch {
-      await enqueueSyncOp({
-        opId: `op-del-${Date.now()}`,
-        entity: 'item',
-        action: 'delete',
-        entityId: id,
-        payload: { id },
-        timestamp: new Date().toISOString(),
-      });
-      setPendingSyncCount((await getPendingSyncOps()).length);
-    }
-  };
-
   const handleToggleComplete = async (item: ScheduleItem) => {
     const nextStatus = item.status === 'completed' ? 'scheduled' : 'completed';
     const updated: ScheduleItem = {
@@ -718,6 +727,97 @@ export default function App() {
       showToast(isAr ? 'تم حفظ ملاحظة الإنجاز' : 'Outcome note saved');
     }
   };
+
+  /** Applies many item changes at once. Items marked `deleted` are removed. */
+  const applyBulkChange = async (changed: ScheduleItem[]) => {
+    const byId = new Map(changed.map((i) => [i.id, i]));
+    setItems((prev) => {
+      const known = new Set(prev.map((i) => i.id));
+      const next = [
+        ...changed.filter((i) => !known.has(i.id)),
+        ...prev.map((i) => byId.get(i.id) ?? i),
+      ].filter((i) => !i.deleted);
+      void saveCachedItems(next);
+      return next;
+    });
+    // Everything goes through the sync queue: one request online, and nothing lost offline.
+    await enqueueSyncOp(
+      ...changed.map((item) => ({
+        opId: `op-${item.updatedAt}-${item.id}`,
+        entity: 'item' as const,
+        action: item.deleted ? ('delete' as const) : ('update' as const),
+        entityId: item.id,
+        payload: item,
+        timestamp: item.updatedAt,
+      }))
+    );
+    setPendingSyncCount((await getPendingSyncOps()).length);
+    await flushSyncQueue();
+  };
+
+  const bulkChangeWithUndo = (
+    selected: ScheduleItem[],
+    change: (now: string) => Partial<ScheduleItem>,
+    message: string
+  ) => {
+    const now = new Date().toISOString();
+    const applied = applyBulkChange(selected.map((i) => ({ ...i, ...change(now), updatedAt: now })));
+    showToast(message, () => {
+      // Wait for the first change to reach the server, otherwise it could land after the undo.
+      void applied.then(() => {
+        const restoredAt = new Date().toISOString();
+        return applyBulkChange(
+          selected.map((i) => ({ ...i, deleted: false, updatedAt: restoredAt }))
+        );
+      });
+    });
+  };
+
+  /** Moves items to the trash after asking. Resolves to false when the user changes their mind. */
+  const handleRemoveItems = async (selected: ScheduleItem[]): Promise<boolean> => {
+    const isAr = settings.language === 'ar';
+    const count = selected.length;
+    const repeats = selected.some((i) => i.recurrence.frequency !== 'none');
+    const confirmed = await askConfirm({
+      title:
+        count === 1
+          ? isAr
+            ? `حذف "${selected[0].title}"؟`
+            : `Delete "${selected[0].title}"?`
+          : isAr
+            ? `حذف العناصر المحددة (${count})؟`
+            : `Delete ${count} items?`,
+      body: [
+        repeats && (isAr ? 'سيُحذف كل تكرار للعناصر المتكررة.' : 'Repeating items lose all their repeats.'),
+        isAr
+          ? `يمكنك الاستعادة من سلة المهملات خلال ${TRASH_DAYS} أيام، ثم يصبح الحذف نهائياً.`
+          : `You can restore from the trash for ${TRASH_DAYS} days. After that it is gone for good.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      confirmLabel: isAr ? 'حذف' : 'Delete',
+    });
+    if (!confirmed) return false;
+    bulkChangeWithUndo(
+      selected,
+      () => ({ deleted: true }),
+      isAr ? 'نُقل إلى سلة المهملات' : 'Moved to trash'
+    );
+    return true;
+  };
+
+  const handleRestoreItem = (item: ScheduleItem) => {
+    // The newest change wins on the server, so stay ahead of the delete even if this clock is behind.
+    const restoredAt = new Date(Math.max(Date.now(), Date.parse(item.updatedAt) + 1)).toISOString();
+    return applyBulkChange([{ ...item, deleted: false, updatedAt: restoredAt }]);
+  };
+
+  const handleBulkComplete = (selected: ScheduleItem[]) =>
+    bulkChangeWithUndo(
+      selected,
+      (now) => ({ status: 'completed', completedAt: now }),
+      settings.language === 'ar' ? `تم الإنجاز: ${selected.length}` : `Marked done: ${selected.length}`
+    );
 
   const handleCancelItem = async (item: ScheduleItem) => {
     const updated: ScheduleItem = {
@@ -869,6 +969,13 @@ export default function App() {
   };
 
   const handleRemoveDevice = async (id: string) => {
+    const isAr = settings.language === 'ar';
+    const confirmed = await askConfirm({
+      title: isAr ? 'إزالة هذا الجهاز؟' : 'Remove this device?',
+      body: isAr ? 'لن تصله التذكيرات بعد الآن.' : 'It will stop getting reminders.',
+      confirmLabel: isAr ? 'إزالة' : 'Remove',
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/push/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
       setDevices((prev) => prev.filter((d) => d.id !== id));
@@ -939,7 +1046,14 @@ export default function App() {
   );
 
   const handleRemoveCustomOption = useCallback(
-    (field: 'types' | 'categories' | 'priorities', rawValue: string) => {
+    async (field: 'types' | 'categories' | 'priorities', rawValue: string) => {
+      const isAr = settings.language === 'ar';
+      const confirmed = await askConfirm({
+        title: isAr ? `حذف "${rawValue}"؟` : `Delete "${rawValue}"?`,
+        body: isAr ? 'ستختفي من قائمة الاختيارات.' : 'It disappears from the list of choices.',
+        confirmLabel: isAr ? 'حذف' : 'Delete',
+      });
+      if (!confirmed) return;
       const target = rawValue.trim().toLowerCase();
       void handleUpdateSettings({
         customOptions: {
@@ -980,16 +1094,16 @@ export default function App() {
         timestamp: nowIso,
       });
     }
-    for (const item of changed.values()) {
-      await enqueueSyncOp({
+    await enqueueSyncOp(
+      ...[...changed.values()].map((item) => ({
         opId: `op-rename-${crypto.randomUUID()}`,
-        entity: 'item',
-        action: 'update',
+        entity: 'item' as const,
+        action: 'update' as const,
         entityId: item.id,
         payload: { [facet]: to, updatedAt: item.updatedAt },
         timestamp: item.updatedAt,
-      });
-    }
+      }))
+    );
     setPendingSyncCount((await getPendingSyncOps()).length);
     await flushSyncQueue();
 
@@ -1079,10 +1193,7 @@ export default function App() {
   if (bootLoading) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-canvas">
-        <div className="flex flex-col items-center gap-3">
-          <AmtaLogo size={38} />
-          <p className="text-xs text-ink-muted">{t.brand}</p>
-        </div>
+        <AmtaLoader lang={lang} size={128} />
       </div>
     );
   }
@@ -1108,10 +1219,22 @@ export default function App() {
       { id: 'people', label: t.nav.people, icon: Users },
     ],
     [
+      { id: 'trash', label: t.nav.trash, icon: Trash2 },
       { id: 'help', label: t.nav.help, icon: BookOpen },
       ...navItems.filter((item) => item.id === 'settings'),
     ],
   ];
+
+  /** Bottom tabs on phones, with Today in the middle. */
+  const mobileTabs = (['calendar', 'tasks', 'today', 'assistant', 'settings'] as const).map(
+    (id) => navItems.find((item) => item.id === id)!
+  );
+
+  /** Next or previous page in the given order. Stops at both ends. */
+  const stepThrough = (pages: SidebarNavItem[], direction: 1 | -1) => {
+    const next = pages[pages.findIndex((page) => page.id === view) + direction];
+    if (next) switchView(next.id);
+  };
 
   const isDarkEffective =
     settings.theme === 'dark' ||
@@ -1132,6 +1255,7 @@ export default function App() {
         onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onNavigate={switchView}
+        onStep={(direction) => stepThrough(sidebarGroups.flat(), direction)}
         onQuickAdd={() => openQuickAdd(selectedDate)}
         onSearch={() => setSearchOpen(true)}
         onOpenNotifications={() => setNotifOpen(true)}
@@ -1149,19 +1273,19 @@ export default function App() {
               onClick={() => setMobileSidebarOpen(true)}
               aria-label={lang === 'ar' ? 'فتح القائمة' : 'Open menu'}
               aria-expanded={mobileSidebarOpen}
-              className="-ms-2 flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle"
+              className="-ms-2 flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <AmtaLogo size={24} />
-            <span className="text-base font-semibold text-ink whitespace-nowrap">{t.brand}</span>
+            <AmtaLogo lang={lang} size={28} />
+            <span className="font-title text-base font-semibold text-ink whitespace-nowrap">{t.brand}</span>
           </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label={t.actions.search}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle"
             >
               <Search className="h-4 w-4" />
             </button>
@@ -1169,7 +1293,7 @@ export default function App() {
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label={t.notifications.title}
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
@@ -1182,7 +1306,7 @@ export default function App() {
               type="button"
               onClick={() => openQuickAdd(selectedDate)}
               aria-label={t.actions.quickAdd}
-              className="ms-1 flex h-9 w-9 items-center justify-center rounded-xl bg-sage text-white dark:text-[#0D151B]"
+              className="btn-primary ms-1 flex h-9 w-9 items-center justify-center"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -1196,7 +1320,7 @@ export default function App() {
             <button
               type="button"
               onClick={applySwUpdate}
-              className="flex items-center gap-1 rounded-lg bg-sage px-2.5 py-1 font-medium text-white dark:text-[#0D151B]"
+              className="btn-primary flex items-center gap-1 px-2.5 py-1 font-medium"
             >
               <RefreshCw className="h-3 w-3" />
               <span>{t.actions.apply}</span>
@@ -1213,7 +1337,12 @@ export default function App() {
         )}
 
         {/* Active View */}
-        <main
+        <SwipeablePage
+          rtl={lang === 'ar'}
+          onSwipe={(direction) => {
+            const followTabs = hasBottomTabs && mobileTabs.some((tab) => tab.id === view);
+            stepThrough(followTabs ? mobileTabs : sidebarGroups.flat(), direction);
+          }}
           className={`flex-1 px-4 sm:px-6 md:px-10 ${
             view === 'assistant' || view === 'calendar'
               ? 'pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:py-6'
@@ -1238,8 +1367,8 @@ export default function App() {
 
           <Suspense
             fallback={
-              <div className="flex items-center justify-center py-24 text-xs text-ink-faint">
-                {lang === 'ar' ? 'جارٍ التحميل…' : 'Loading…'}
+              <div className="flex items-center justify-center py-24">
+                <AmtaLoader lang={lang} />
               </div>
             }
           >
@@ -1265,6 +1394,8 @@ export default function App() {
                 onEditItem={openEditItem}
                 onToggleComplete={(i) => void handleToggleComplete(i)}
                 onCancelItem={(i) => void handleCancelItem(i)}
+                onBulkComplete={handleBulkComplete}
+                onBulkRemove={handleRemoveItems}
               />
             )}
 
@@ -1285,7 +1416,7 @@ export default function App() {
                   onRename={(from, to) => void handleRenameValue(view, from, to)}
                   onRemove={(value) => {
                     const field = LIST_CONFIG[view].customField;
-                    if (field) handleRemoveCustomOption(field, value);
+                    if (field) void handleRemoveCustomOption(field, value);
                   }}
                   onNotify={showToast}
                 />
@@ -1304,6 +1435,8 @@ export default function App() {
                   onEditItem={openEditItem}
                   onToggleComplete={(i) => void handleToggleComplete(i)}
                   onCancelItem={(i) => void handleCancelItem(i)}
+                onBulkComplete={handleBulkComplete}
+                onBulkRemove={handleRemoveItems}
                 />
               ))}
 
@@ -1319,6 +1452,16 @@ export default function App() {
                   setPrefillTime(item.startTime);
                   setQuickAddOpen(true);
                 }}
+              />
+            )}
+
+            {view === 'trash' && (
+              <TrashView
+                lang={lang}
+                items={items}
+                onRestore={handleRestoreItem}
+                onConfirm={askConfirm}
+                onNotify={showToast}
               />
             )}
 
@@ -1359,7 +1502,7 @@ export default function App() {
               />
             )}
           </Suspense>
-        </main>
+        </SwipeablePage>
       </div>
 
       {/* Mobile Bottom Tab Bar (64px — total sticky 52+64 = 116px < 14% of 844px) */}
@@ -1367,7 +1510,7 @@ export default function App() {
         aria-label="Mobile navigation"
         className="fixed bottom-0 inset-x-0 z-40 grid min-h-16 grid-cols-5 items-stretch border-t border-border-hair bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {navItems.map((item) => {
+        {mobileTabs.map((item) => {
           const Icon = item.icon;
           const active = view === item.id;
           return (
@@ -1406,12 +1549,12 @@ export default function App() {
         defaultReminders={settings.notifications.defaultReminders}
         customOptions={effectiveCustomOptions}
         onAddCustomOption={handleAddCustomOption}
-        onRemoveCustomOption={handleRemoveCustomOption}
+        onRemoveCustomOption={(field, value) => void handleRemoveCustomOption(field, value)}
         editingItem={editingItem}
         prefillDate={prefillDate}
         prefillTime={prefillTime}
         onSave={handleSaveItem}
-        onDelete={handleDeleteItem}
+        onDelete={(item) => handleRemoveItems([item])}
         aiConfigured={aiConfigured}
         isOnline={isOnline}
       />
@@ -1460,13 +1603,45 @@ export default function App() {
         }}
       />
 
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          body={confirmation.body}
+          confirmLabel={confirmation.confirmLabel}
+          lang={lang}
+          onAnswer={(confirmed) => {
+            confirmation.resolve(confirmed);
+            setConfirmation(null);
+          }}
+        />
+      )}
+
       {/* Subtle Toast */}
       {toast && (
         <div
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6"
         >
-          <div className="animate-amta-in flex items-center gap-3 rounded-xl border border-border-hair bg-ink px-4 py-2.5 text-sm font-medium text-surface shadow-lg">
+          <div
+            key={toast.id}
+            className="animate-amta-in flex items-center gap-3 rounded-full border border-border-hair bg-ink py-2.5 ps-3 pe-5 text-sm font-medium text-surface shadow-lg"
+          >
+            {/* Empties while the alert is on screen, to show how long is left. */}
+            <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 -rotate-90" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+              <circle
+                cx="12"
+                cy="12"
+                r="10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                pathLength="100"
+                strokeDasharray="100"
+                style={{ animation: `amta-countdown ${TOAST_MS}ms linear forwards` }}
+              />
+            </svg>
             <span>{toast.message}</span>
             {toast.onUndo && (
               <button

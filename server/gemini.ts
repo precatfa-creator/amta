@@ -19,6 +19,9 @@ function getGeminiClient(): GoogleGenAI | null {
   return new GoogleGenAI({ apiKey });
 }
 
+/** Keeps the AI request small and quick however long the history gets. */
+const MAX_CONTEXT_ITEMS = 80;
+
 function buildScheduleContext(items: ScheduleItem[], settings: AppSettings): string {
   const tz = settings.timezone || 'Africa/Tripoli';
   const now = new Date();
@@ -64,6 +67,7 @@ function buildScheduleContext(items: ScheduleItem[], settings: AppSettings): str
     '### Overdue Items',
     overdue.length
       ? overdue
+          .slice(-MAX_CONTEXT_ITEMS)
           .map(
             (i) =>
               `- ${i.date || 'no date'} ${i.startTime || ''} | ${i.title} (${i.type}${i.person ? `, person: ${i.person}` : ''}${i.notes ? `, notes: ${i.notes}` : ''})`
@@ -74,6 +78,7 @@ function buildScheduleContext(items: ScheduleItem[], settings: AppSettings): str
     '### Unscheduled Tasks & Commitments',
     unscheduled.length
       ? unscheduled
+          .slice(-MAX_CONTEXT_ITEMS)
           .map(
             (i) =>
               `- ${i.title} (${i.type}, priority: ${i.priority}${i.person ? `, person: ${i.person}` : ''})`
@@ -88,6 +93,13 @@ function buildScheduleContext(items: ScheduleItem[], settings: AppSettings): str
           !i.deleted &&
           ['commitment', 'followup', 'waiting'].includes(i.type)
       )
+      // Open ones first, then the most recently changed.
+      .sort(
+        (a, b) =>
+          Number(b.status === 'scheduled') - Number(a.status === 'scheduled') ||
+          b.updatedAt.localeCompare(a.updatedAt)
+      )
+      .slice(0, MAX_CONTEXT_ITEMS)
       .map(
         (i) =>
           `- [${i.status}] ${i.date || 'unscheduled'} | ${i.title} (${i.type}${i.person ? `, person: ${i.person}` : ''}${i.notes ? `, notes: ${i.notes}` : ''})`
@@ -111,7 +123,8 @@ export async function runAssistantChat(
   const systemInstruction = `You are Amta (أمتى), a calm, concise, intelligent personal scheduling assistant.
 Answer strictly using the user's real schedule data below — never invent appointments or promises.
 Always use Western Arabic numerals (0-9), never Eastern Arabic numerals (٠-٩).
-Match the user's language naturally (Arabic if they write Arabic, English if they write English).
+Match the user's language (Arabic if they write Arabic, English if they write English).
+Always write Arabic in formal Modern Standard Arabic (الفصحى), never in a dialect, even when the user writes in one.
 Keep answers clear, warm, concise, and immediately useful (mention exact dates/times, conflicts, or free slots).
 If the user explicitly asks to add, schedule, create, remind, or register a new appointment/meeting/call/task/commitment, populate suggestedAction with type "create_item" and a clean confirmation label so the user can add it in one tap. Otherwise set suggestedAction to null.
 
@@ -192,7 +205,7 @@ ${context}`;
       type: 'create_item',
       label:
         parsed.suggestedLabel ||
-        `Add "${parsed.itemTitle}"${cleanDate ? ` · ${cleanDate}` : ''}${cleanTime ? ` ${formatTimeDisplay(cleanTime, settings.language)}` : ''}`,
+        `${settings.language === 'ar' ? 'إضافة' : 'Add'} "${parsed.itemTitle}"${cleanDate ? ` · ${cleanDate}` : ''}${cleanTime ? ` ${formatTimeDisplay(cleanTime, settings.language)}` : ''}`,
       item: {
         title: parsed.itemTitle.trim(),
         itemType: parsed.itemType || 'task',

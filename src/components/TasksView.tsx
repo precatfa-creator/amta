@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ListChecks,
   Plus,
   Repeat,
   RotateCcw,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import type { AppSettings, CustomTaxonomyOptions, ScheduleItem } from '../types';
@@ -18,9 +20,15 @@ import {
   matchesFacets,
 } from '../lib/facets';
 import type { FacetFilters, ListView } from '../lib/facets';
+import { formatUpcoming, getUpcoming } from '../lib/countdown';
+import { useNow } from '../hooks/useNow';
+import { ShowMore, usePaged } from './ShowMore';
 import { CompleteButton } from './CompleteButton';
+import { CustomCheckbox } from './CustomCheck';
 import { CustomSelect } from './CustomSelect';
+import { SelectionBar } from './SelectionBar';
 import { formatDateLabel, formatTimeDisplay } from '../lib/timezone';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
 type TaskFilter =
   | 'all'
@@ -30,6 +38,9 @@ type TaskFilter =
   | 'waiting'
   | 'followups'
   | 'completed';
+
+/** Items further away than this show only their date. */
+const COUNTDOWN_HORIZON_DAYS = 30;
 
 interface TasksViewProps {
   items: ScheduleItem[];
@@ -41,6 +52,9 @@ interface TasksViewProps {
   onEditItem: (item: ScheduleItem) => void;
   onToggleComplete: (item: ScheduleItem) => void;
   onCancelItem: (item: ScheduleItem) => void;
+  onBulkComplete: (items: ScheduleItem[]) => void;
+  /** Resolves to false when the user cancels. */
+  onBulkRemove: (items: ScheduleItem[]) => Promise<boolean>;
 }
 
 export const TasksView: React.FC<TasksViewProps> = ({
@@ -52,13 +66,28 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onEditItem,
   onToggleComplete,
   onCancelItem,
+  onBulkComplete,
+  onBulkRemove,
 }) => {
   const lang = settings.language;
   const tz = settings.timezone;
   const t = translations[lang];
 
   const [filter, setFilter] = useState<TaskFilter>('all');
+  /** Null when not selecting. */
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null);
+  const isPhone = useMediaQuery('(max-width: 639px)');
+  const [showFilters, setShowFilters] = useState(false);
   const [facets, setFacets] = useState<FacetFilters>({});
+
+  const now = useNow(60_000);
+  const upcomingById = useMemo(
+    () =>
+      new Map(
+        getUpcoming(items, tz, now, COUNTDOWN_HORIZON_DAYS).map((u) => [u.occurrence.item.id, u])
+      ),
+    [items, tz, now]
+  );
 
   const overdueIds = useMemo(
     () => new Set(getOverdueItems(items, tz).map((i) => i.id)),
@@ -123,6 +152,29 @@ export const TasksView: React.FC<TasksViewProps> = ({
     };
   }, [inScope, overdueIds]);
 
+  const paged = usePaged(filtered, JSON.stringify([filter, facets, scopeValue]));
+
+  const selecting = selectedIds !== null;
+  // Only rows still on screen count, so a changed filter never acts on hidden items.
+  const selected = filtered.filter((i) => selectedIds?.has(i.id));
+  const completable = selected.filter((i) => i.status === 'scheduled');
+
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedIds(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting]);
+
   const dropdowns = (['types', 'categories', 'priorities'] as const)
     .filter((listView) => listView !== scope?.listView)
     .map((listView) => {
@@ -171,14 +223,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
             {scope ? getFacetLabel(LIST_CONFIG[scope.listView].facet, scope.value, lang) : t.tasks.title}
           </h1>
-          <p className="mt-1 text-xs text-ink-muted tabular-nums">
+          <p className="mt-1 text-xs text-ink-muted tabular-nums max-sm:hidden">
             {counts.all} {t.tasks.all.toLowerCase()} · {counts.overdue} {t.tasks.overdue.toLowerCase()} · {counts.waiting} {t.tasks.waiting.toLowerCase()}
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenQuickAdd}
-          className="flex items-center justify-center gap-1.5 rounded-xl bg-sage px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B] whitespace-nowrap"
+          className="btn-primary flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium whitespace-nowrap max-sm:hidden"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t.actions.quickAdd}</span>
@@ -186,7 +238,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       </div>
 
       {/* Primary filter segmented row */}
-      <div className="amta-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="amta-scroll flex items-center gap-1.5 overflow-x-auto pb-1 max-sm:[scrollbar-width:none]">
         {filterTabs.map((tab) => {
           const active = filter === tab.key;
           return (
@@ -194,7 +246,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap sm:py-1.5 ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap sm:py-1.5 ${
                 active
                   ? 'border-sage bg-sage-soft text-sage'
                   : 'border-transparent bg-surface-subtle/60 text-ink-muted hover:text-ink'
@@ -209,17 +261,30 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       {/* Combinable filters */}
       <div className="flex flex-wrap items-center gap-2">
-        {dropdowns.map(({ facet, title, options }) => (
-          <CustomSelect
-            key={facet}
-            size="sm"
-            className="w-40"
-            ariaLabel={title}
-            value={facets[facet] ?? ''}
-            onChange={(value) => setFacets((prev) => ({ ...prev, [facet]: value || undefined }))}
-            options={options}
-          />
-        ))}
+        {isPhone && (
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((shown) => !shown)}
+            className="btn-secondary flex h-9 items-center gap-1.5 px-3.5 text-sm font-medium"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-sage" aria-hidden="true" />
+            {lang === 'ar' ? 'تصفية' : 'Filter'}
+            {hasFilters && <span className="h-2 w-2 rounded-full bg-sage" aria-hidden="true" />}
+          </button>
+        )}
+        {(!isPhone || showFilters) &&
+          dropdowns.map(({ facet, title, options }) => (
+            <CustomSelect
+              key={facet}
+              size="sm"
+              className="w-40 max-sm:order-1 max-sm:w-full"
+              ariaLabel={title}
+              value={facets[facet] ?? ''}
+              onChange={(value) => setFacets((prev) => ({ ...prev, [facet]: value || undefined }))}
+              options={options}
+            />
+          ))}
         {hasFilters && (
           <button
             type="button"
@@ -229,37 +294,61 @@ export const TasksView: React.FC<TasksViewProps> = ({
             {lang === 'ar' ? 'مسح التصفية' : 'Clear filters'}
           </button>
         )}
+        {!selecting && filtered.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            className="ms-auto flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-sage transition-colors hover:bg-sage-soft"
+          >
+            <ListChecks className="h-4 w-4" aria-hidden="true" />
+            {lang === 'ar' ? 'تحديد' : 'Select'}
+          </button>
+        )}
       </div>
 
       {/* Clean single-elevation task list */}
-      <div className="rounded-2xl border border-border-hair bg-surface">
+      <div className="overflow-hidden rounded-2xl border border-border-hair bg-surface">
         {filtered.length === 0 ? (
           <div className="px-6 py-14 text-center">
             <p className="text-sm text-ink-muted">{t.tasks.empty}</p>
           </div>
         ) : (
           <ul className="divide-y divide-border-hair">
-            {filtered.map((item) => {
+            {paged.visible.map((item) => {
               const isDone = item.status === 'completed';
               const isCancelled = item.status === 'cancelled';
               const isOverdue = overdueIds.has(item.id);
+              const upcoming = isOverdue ? undefined : upcomingById.get(item.id);
               return (
                 <li
                   key={item.id}
-                  className={`group flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-subtle/40 sm:gap-3.5 sm:px-5 sm:py-4 ${
+                  className={`group flex items-start gap-3 px-4 py-3.5 transition-colors sm:gap-3.5 sm:px-5 sm:py-4 ${
+                    selectedIds?.has(item.id) ? 'bg-sage-soft/60' : 'hover:bg-surface-subtle/40'
+                  } ${
                     isDone || isCancelled ? 'opacity-60' : ''
                   }`}
                 >
-                  <CompleteButton
-                    done={isDone}
-                    urgent={isOverdue}
-                    label={`${isDone ? t.actions.reopen : t.tasks.markDone} "${item.title}"`}
-                    onClick={() => onToggleComplete(item)}
-                  />
+                  {selecting ? (
+                    <CustomCheckbox
+                      size="md"
+                      checked={selectedIds.has(item.id)}
+                      onChange={() => toggleSelected(item.id)}
+                      label={<span className="sr-only">{item.title}</span>}
+                      className="-m-2 p-2 pe-0"
+                    />
+                  ) : (
+                    <CompleteButton
+                      done={isDone}
+                      urgent={isOverdue}
+                      label={`${isDone ? t.actions.reopen : t.tasks.markDone} "${item.title}"`}
+                      onClick={() => onToggleComplete(item)}
+                    />
+                  )}
 
                   <button
                     type="button"
-                    onClick={() => onEditItem(item)}
+                    onClick={() => (selecting ? toggleSelected(item.id) : onEditItem(item))}
+                    tabIndex={selecting ? -1 : undefined}
                     className="min-w-0 flex-1 text-start"
                   >
                     <p
@@ -267,7 +356,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         isDone || isCancelled ? 'text-ink-faint line-through' : 'text-ink'
                       }`}
                     >
-                      {item.title}
+                      <bdi>{item.title}</bdi>
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
                       <span>{getTypeLabel(item.type, lang)}</span>
@@ -278,6 +367,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           : t.tasks.noDate}
                         {item.startTime ? ` ${formatTimeDisplay(item.startTime, lang)}` : ''}
                       </span>
+                      {upcoming && (
+                        <span className="rounded-md bg-sage-soft px-1.5 py-0.5 font-medium text-sage tabular-nums">
+                          {formatUpcoming(upcoming, now, lang)}
+                        </span>
+                      )}
                       {item.person && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -308,13 +402,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     </p>
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+                  <div className={`${selecting ? 'hidden' : 'flex'} shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity`}>
                     {item.status === 'scheduled' ? (
                       <button
                         type="button"
                         aria-label={`${t.tasks.cancelItem} "${item.title}"`}
                         onClick={() => onCancelItem(item)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-coral-soft hover:text-coral"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint hover:bg-coral-soft hover:text-coral"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -323,7 +417,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         type="button"
                         aria-label={`${t.actions.reopen} "${item.title}"`}
                         onClick={() => onToggleComplete(item)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-sage-soft hover:text-sage"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint hover:bg-sage-soft hover:text-sage"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>
@@ -335,6 +429,29 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </ul>
         )}
       </div>
+      <ShowMore auto lang={lang} remaining={paged.remaining} onShowMore={paged.showMore} />
+
+      {selecting && (
+        <SelectionBar
+          count={selected.length}
+          total={filtered.length}
+          completable={completable.length}
+          lang={lang}
+          onToggleAll={() =>
+            setSelectedIds(
+              new Set(selected.length === filtered.length ? [] : filtered.map((i) => i.id))
+            )
+          }
+          onComplete={() => {
+            onBulkComplete(completable);
+            setSelectedIds(null);
+          }}
+          onRemove={async () => {
+            if (await onBulkRemove(selected)) setSelectedIds(null);
+          }}
+          onClose={() => setSelectedIds(null)}
+        />
+      )}
     </div>
   );
 };

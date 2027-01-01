@@ -18,6 +18,7 @@ import {
   parseDateString,
 } from '../lib/timezone';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useNow } from '../hooks/useNow';
 import { useSwipe } from '../hooks/useSwipe';
 import { CompleteButton } from './CompleteButton';
 import { DayHoverPopover, DayPreviewSheet } from './DayPreviewPopover';
@@ -51,16 +52,6 @@ function loadMode(isPhone: boolean): CalendarViewMode {
   return isPhone ? 'day' : 'week';
 }
 
-/** Re-renders every half minute so that the "now" line keeps moving. */
-function useZonedNow(timezone: string) {
-  const [, refresh] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => refresh((n) => n + 1), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  return getZonedNow(timezone);
-}
-
 export const CalendarView: React.FC<CalendarViewProps> = ({
   items,
   settings,
@@ -74,7 +65,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const lang = settings.language;
   const isAr = lang === 'ar';
   const t = translations[lang];
-  const now = useZonedNow(settings.timezone);
+  const now = getZonedNow(settings.timezone, new Date(useNow(60_000)));
   const isPhone = useMediaQuery('(max-width: 639px)');
 
   const [mode, setMode] = useState<CalendarViewMode>(() => loadMode(isPhone));
@@ -149,7 +140,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             type="button"
             onClick={() => goTo(now.date)}
             disabled={todayVisible}
-            className="h-9 rounded-xl px-3 text-sm font-medium text-sage transition-colors hover:bg-sage-soft disabled:text-ink-faint disabled:hover:bg-transparent"
+            className="h-9 rounded-full px-3 text-sm font-medium text-sage transition-colors hover:bg-sage-soft disabled:text-ink-faint disabled:hover:bg-transparent"
           >
             {t.actions.today}
           </button>
@@ -157,7 +148,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             type="button"
             aria-label={isAr ? 'السابق' : 'Previous'}
             onClick={() => navigate(-1)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             <PrevIcon className="h-5 w-5" />
           </button>
@@ -165,7 +156,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             type="button"
             aria-label={isAr ? 'التالي' : 'Next'}
             onClick={() => navigate(1)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             <NextIcon className="h-5 w-5" />
           </button>
@@ -351,7 +342,7 @@ const WeekStrip: React.FC<{
               <span
                 className={`flex h-9 w-9 items-center justify-center rounded-full text-base font-semibold tabular-nums transition-colors ${
                   selected
-                    ? 'bg-sage text-white dark:text-[#0D151B]'
+                    ? 'bg-sage text-white dark:text-brand-ink'
                     : isToday
                       ? 'text-sage ring-1 ring-sage/50 ring-inset'
                       : 'text-ink group-hover:bg-surface-subtle'
@@ -504,9 +495,9 @@ const MonthView: React.FC<MonthViewProps> = ({
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-full text-base font-medium tabular-nums transition-colors sm:h-7 sm:w-7 sm:text-sm ${
                     selected && isPhone
-                      ? 'bg-sage text-white dark:text-[#0D151B]'
+                      ? 'bg-sage text-white dark:text-brand-ink'
                       : isToday
-                        ? 'font-semibold text-sage ring-1 ring-sage/50 ring-inset sm:bg-sage sm:text-white sm:ring-0 sm:dark:text-[#0D151B]'
+                        ? 'font-semibold text-sage ring-1 ring-sage/50 ring-inset sm:bg-sage sm:text-white sm:ring-0 sm:dark:text-brand-ink'
                         : 'text-ink'
                   }`}
                 >
@@ -650,7 +641,7 @@ const DaySection: React.FC<DayListProps & { date: string; occurrences: ResolvedO
           type="button"
           aria-label={`${t.actions.quickAdd}: ${formatDateLabel(date, lang, { month: 'long' })}`}
           onClick={() => onOpenQuickAdd(date)}
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-sage transition-colors hover:bg-sage-soft"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-sage transition-colors hover:bg-sage-soft"
         >
           <Plus className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -678,7 +669,7 @@ const DaySection: React.FC<DayListProps & { date: string; occurrences: ResolvedO
               <button type="button" onClick={() => onEditItem(o.item)} className="flex min-w-0 flex-1 items-start gap-3 text-start">
                 <span className="min-w-0 flex-1">
                   <span className={`block text-[15px] font-medium ${done ? 'text-ink-faint line-through' : 'text-ink'}`}>
-                    {o.item.title}
+                    <bdi>{o.item.title}</bdi>
                   </span>
                   <span className="mt-0.5 block text-xs text-ink-muted">
                     {details.join(' · ')}

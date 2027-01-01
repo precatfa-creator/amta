@@ -333,33 +333,6 @@ export function getOverdueItems(
     });
 }
 
-export function getNextUpcomingOccurrence(
-  items: ScheduleItem[],
-  timezone = DEFAULT_TIMEZONE,
-  now: Date = new Date()
-): { occurrence: ResolvedOccurrence; minutesUntil: number; isOngoing: boolean } | null {
-  const zoned = getZonedNow(timezone, now);
-
-  for (let d = 0; d <= 14; d++) {
-    const dateStr = addDays(zoned.date, d);
-    const occs = getOccurrencesForDate(items, dateStr, false).filter(
-      (occ) => occ.item.status === 'scheduled' && occ.startMinutes !== null
-    );
-
-    for (const occ of occs) {
-      const totalStart = d * 1440 + occ.startMinutes!;
-      const totalEnd = d * 1440 + (occ.endMinutes || occ.startMinutes! + 30);
-      if (totalEnd <= zoned.minutes) continue;
-      if (totalStart <= zoned.minutes && totalEnd > zoned.minutes) {
-        return { occurrence: occ, minutesUntil: 0, isOngoing: true };
-      }
-      return { occurrence: occ, minutesUntil: totalStart - zoned.minutes, isOngoing: false };
-    }
-  }
-
-  return null;
-}
-
 export function formatCountdown(minutesUntil: number, isOngoing: boolean, lang: Language = 'en'): string {
   if (isOngoing) return lang === 'ar' ? 'جاري الآن' : 'In progress';
   if (minutesUntil <= 1) return lang === 'ar' ? 'الآن' : 'Starting now';
@@ -371,7 +344,10 @@ export function formatCountdown(minutesUntil: number, isOngoing: boolean, lang: 
   const mins = minutesUntil % 60;
   if (days > 0) {
     if (lang === 'ar') {
-      return hours > 0 ? `بعد ${days} ي ${hours} س` : `بعد ${days} يوم`;
+      if (hours > 0) return `بعد ${days} ي ${hours} س`;
+      if (days === 1) return 'بعد يوم';
+      if (days === 2) return 'بعد يومين';
+      return days <= 10 ? `بعد ${days} أيام` : `بعد ${days} يوماً`;
     }
     return hours > 0 ? `in ${days}d ${hours}h` : `in ${days}d`;
   }

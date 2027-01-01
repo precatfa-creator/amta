@@ -323,7 +323,7 @@ export async function runReminderTick(): Promise<void> {
         const body =
           count === 0
             ? lang === 'ar'
-              ? 'يومك فاضي حالياً. استمتع بوقتك!'
+              ? 'لا مواعيد لديك اليوم. استمتع بوقتك!'
               : 'Your schedule is wide open today.'
             : lang === 'ar'
               ? `لديك ${count} عناصر اليوم${first ? `، أولها ${first.item.title} الساعة ${formatTimeDisplay(first.startTime, 'ar')}` : ''}.`

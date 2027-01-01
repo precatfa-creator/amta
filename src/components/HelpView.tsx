@@ -109,7 +109,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate(topic.relatedView!)}
-          className="mt-8 rounded-xl bg-sage px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B]"
+          className="btn-primary mt-8 px-4 py-2 text-sm font-medium"
         >
           {isAr ? `فتح ${t.nav[topic.relatedView]}` : `Open ${t.nav[topic.relatedView]}`}
         </button>

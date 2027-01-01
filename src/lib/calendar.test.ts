@@ -1,29 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ResolvedOccurrence } from '../types.ts';
-import { arcPoint, arcWindow, describeMoment, pointToMinutes, toFraction } from './dayArc.ts';
+import { arcPoint, describeMoment, pointToMinutes, toFraction } from './dayArc.ts';
 import { clampDuration, clampStart, columnAt, initialScrollMinutes, trimMonthGrid } from './calendarGrid.ts';
-import { getMonthGridDates } from './timezone.ts';
+import { getMonthGridDates, parseTimeInput } from './timezone.ts';
 
 function occ(start: number, end: number, status = 'scheduled'): ResolvedOccurrence {
   return { startMinutes: start, endMinutes: end, item: { status } } as ResolvedOccurrence;
 }
 
-test('arc widens for early and late events and for the current time', () => {
-  assert.deepEqual(arcWindow([], null), { start: 360, end: 1320 });
-  assert.deepEqual(arcWindow([occ(290, 320), occ(1380, 1430)], null), { start: 240, end: 1440 });
-  assert.deepEqual(arcWindow([], 130), { start: 120, end: 1320 });
+test('the arc covers the whole day, midnight to midnight', () => {
+  assert.equal(toFraction(0), 0);
+  assert.equal(toFraction(720), 0.5);
+  assert.equal(toFraction(1440), 1);
+  // The far end still gives a time inside the day.
+  const end = arcPoint(1);
+  assert.equal(pointToMinutes(end.x, end.y), 1425);
 });
 
-test('a point on the arc maps back to the same time in both directions', () => {
-  const range = { start: 360, end: 1320 };
-  for (const rtl of [false, true]) {
-    for (const minutes of [360, 540, 840, 1305]) {
-      const p = arcPoint(toFraction(minutes, range), rtl);
-      assert.equal(pointToMinutes(p.x, p.y, range, rtl), minutes);
-    }
+test('a point on the arc maps back to the same time, running left to right', () => {
+  for (const minutes of [0, 90, 540, 840, 1425]) {
+    const p = arcPoint(toFraction(minutes));
+    assert.equal(pointToMinutes(p.x, p.y), minutes);
   }
-  assert.ok(arcPoint(0, true).x > arcPoint(0, false).x);
+  assert.ok(arcPoint(0).x < arcPoint(1).x);
 });
 
 test('describes busy and free moments, ignoring completed items', () => {
@@ -57,4 +57,15 @@ test('opens the grid near now, else at the first event or work start', () => {
 test('month grid drops weeks outside the month but keeps six-week months', () => {
   assert.equal(trimMonthGrid(getMonthGridDates(2026, 2, 0), 2).length, 28);
   assert.equal(trimMonthGrid(getMonthGridDates(2027, 1, 0), 1).length, 42);
+});
+
+test('typed times are read in 12-hour, 24-hour and Arabic forms', () => {
+  assert.equal(parseTimeInput('9:30', false), '09:30');
+  assert.equal(parseTimeInput('9:30', true), '21:30');
+  assert.equal(parseTimeInput('930pm', false), '21:30');
+  assert.equal(parseTimeInput('14:05', false), '14:05');
+  assert.equal(parseTimeInput('12 am', true), '00:00');
+  assert.equal(parseTimeInput('12', true), '12:00');
+  assert.equal(parseTimeInput('٩:٣٠ م', false), '21:30');
+  for (const bad of ['', '25', '9:75', '14 pm', 'noon']) assert.equal(parseTimeInput(bad, false), null);
 });

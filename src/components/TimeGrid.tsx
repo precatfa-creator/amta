@@ -340,7 +340,7 @@ export const TimeGrid: React.FC<TimeGridProps> = ({
                       </span>
                       <span
                         className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-base font-semibold tabular-nums ${
-                          isToday ? 'bg-sage text-white dark:text-[#0D151B]' : 'text-ink'
+                          isToday ? 'bg-sage text-white dark:text-brand-ink' : 'text-ink'
                         }`}
                       >
                         {Number(date.slice(8))}

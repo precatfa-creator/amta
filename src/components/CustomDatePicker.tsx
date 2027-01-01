@@ -25,6 +25,8 @@ export interface CustomDatePickerProps {
   size?: 'sm' | 'md';
   surface?: 'surface' | 'canvas';
   compact?: boolean;
+  /** Show the trigger as a page title instead of a form field. */
+  asTitle?: boolean;
   items?: ScheduleItem[];
 }
 
@@ -44,6 +46,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
   size = 'md',
   surface = 'surface',
   compact = false,
+  asTitle = false,
   items,
 }) => {
   const t = translations[lang];
@@ -261,7 +264,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                 ? 'الشهر السابق'
                 : 'Previous month'
           }
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-hair bg-surface text-ink-muted transition-colors hover:border-sage/40 hover:bg-surface-subtle hover:text-ink"
+          className="btn-secondary flex h-8 w-8 items-center justify-center"
         >
           <PrevIcon className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -270,7 +273,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
           type="button"
           onClick={() => setViewMode((m) => (m === 'days' ? 'months' : 'days'))}
           aria-expanded={viewMode === 'months'}
-          className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle tabular-nums"
+          className="flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle tabular-nums"
         >
           <span>
             {viewMode === 'months' ? viewYear : formatMonthYear(viewYear, viewMonth, lang)}
@@ -295,7 +298,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                 ? 'الشهر التالي'
                 : 'Next month'
           }
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-hair bg-surface text-ink-muted transition-colors hover:border-sage/40 hover:bg-surface-subtle hover:text-ink"
+          className="btn-secondary flex h-8 w-8 items-center justify-center"
         >
           <NextIcon className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -310,7 +313,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
               key={chip.date}
               type="button"
               onClick={() => selectDate(chip.date)}
-              className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              className={`flex-1 rounded-full border px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
                 active
                   ? 'border-sage/30 bg-sage-soft text-sage font-semibold'
                   : 'border-border-hair bg-canvas text-ink-muted hover:border-sage/35 hover:text-ink'
@@ -339,7 +342,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                 }}
                 className={`rounded-xl py-2.5 text-xs font-medium transition-colors ${
                   isSelectedMonth
-                    ? 'bg-sage text-white shadow-sm dark:text-[#0D151B]'
+                    ? 'bg-sage text-white shadow-sm dark:text-brand-ink'
                     : isCurrentMonth
                       ? 'bg-sage-soft text-sage ring-1 ring-inset ring-sage/35'
                       : 'text-ink hover:bg-surface-subtle'
@@ -386,7 +389,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                   onClick={() => selectDate(d)}
                   className={`relative flex h-9 w-full flex-col items-center justify-center rounded-xl text-xs tabular-nums transition-all ${
                     isSelected
-                      ? 'bg-sage font-semibold text-white shadow-sm dark:text-[#0D151B]'
+                      ? 'bg-sage font-semibold text-white shadow-sm dark:text-brand-ink'
                       : isTodayDate
                         ? 'bg-sage-soft/75 font-semibold text-sage ring-1 ring-inset ring-sage/35 hover:bg-sage-soft'
                         : inMonth
@@ -404,7 +407,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                         <span
                           key={i}
                           className={`h-1 w-1 rounded-full ${
-                            isSelected ? 'bg-white/80 dark:bg-[#0D151B]/70' : 'bg-sage/75'
+                            isSelected ? 'bg-white/80 dark:bg-brand-ink/70' : 'bg-sage/75'
                           }`}
                         />
                       ))}
@@ -453,17 +456,27 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex w-full min-w-0 items-center justify-between rounded-xl border text-ink transition-all hover:border-sage/45 hover:bg-surface-subtle/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage ${surfaceClass} ${sizeClass} ${
-          open ? 'border-sage ring-2 ring-sage/15' : 'border-border-hair'
-        }`}
+        className={
+          asTitle
+            ? 'flex min-h-11 max-w-full items-center gap-1.5 rounded-xl text-ink'
+            : `flex w-full min-w-0 items-center justify-between rounded-xl border text-ink transition-all hover:border-sage/45 hover:bg-surface-subtle/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage ${surfaceClass} ${sizeClass} ${
+                open ? 'border-sage ring-2 ring-sage/15' : 'border-border-hair'
+              }`
+        }
       >
-        <span className="flex min-w-0 items-center gap-1.5 truncate">
-          <Calendar
-            className={`shrink-0 text-sage ${size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'}`}
-            aria-hidden="true"
-          />
-          <span className="truncate font-medium tabular-nums">{triggerLabel}</span>
-        </span>
+        {asTitle ? (
+          <span className="truncate text-xl font-semibold tracking-tight">
+            {formatDateLabel(safeValue, lang, { weekday: 'long', month: 'long' })}
+          </span>
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5 truncate">
+            <Calendar
+              className={`shrink-0 text-sage ${size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'}`}
+              aria-hidden="true"
+            />
+            <span className="truncate font-medium tabular-nums">{triggerLabel}</span>
+          </span>
+        )}
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform duration-150 ${
             open ? 'rotate-180 text-sage' : ''
@@ -490,7 +503,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
             >
               <div
                 ref={panelRef}
-                className="animate-amta-sheet w-full max-w-md rounded-t-3xl border border-border-hair bg-surface-elevated px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-16px_44px_rgba(15,20,17,0.22)] dark:shadow-[0_-16px_44px_rgba(0,0,0,0.5)]"
+                className="animate-amta-sheet w-full max-w-md rounded-t-3xl border border-border-hair bg-surface-elevated px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-16px_44px_rgba(23,23,26,0.22)] dark:shadow-[0_-16px_44px_rgba(0,0,0,0.5)]"
               >
                 <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-hair" aria-hidden="true" />
                 <div className="mb-3 flex items-center justify-between gap-2">
@@ -504,7 +517,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                       triggerRef.current?.focus();
                     }}
                     aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -530,7 +543,7 @@ export const CustomDatePicker: React.FC<CustomDatePickerProps> = ({
                     ? 'top right'
                     : 'top left',
               }}
-              className="animate-amta-popover fixed z-[70] rounded-2xl border border-border-hair bg-surface-elevated p-3.5 shadow-[0_18px_46px_rgba(18,35,46,0.16)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.5)]"
+              className="animate-amta-popover fixed z-[70] rounded-2xl border border-border-hair bg-surface-elevated p-3.5 shadow-[0_18px_46px_rgba(23,23,26,0.16)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.5)]"
             >
               {calendarContent}
             </div>

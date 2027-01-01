@@ -201,7 +201,7 @@ export function CustomSelect<T extends string>({
               maxHeight: pos.maxHeight,
               transformOrigin: pos.placeAbove ? 'bottom center' : 'top center',
             }}
-            className="animate-amta-popover fixed z-[75] overflow-y-auto overscroll-contain rounded-xl border border-border-hair bg-surface-elevated p-1 shadow-[0_14px_36px_rgba(18,35,46,0.16)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.5)] amta-scroll"
+            className="animate-amta-popover fixed z-[75] overflow-y-auto overscroll-contain rounded-xl border border-border-hair bg-surface-elevated p-1 shadow-[0_14px_36px_rgba(23,23,26,0.16)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.5)] amta-scroll"
           >
             {options.map((opt) => {
               const active = opt.value === value;

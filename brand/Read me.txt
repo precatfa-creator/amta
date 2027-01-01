@@ -1,0 +1,21 @@
+AMTA SYMBOL
+
+Which file to use
+- Websites and design apps: SVG folder
+- Documents, slides, social posts: PNG folder (no background)
+- Printers and sign makers: PDF folder
+- App stores, phones and browsers: App icon folder
+- Smaller than about 48 pixels: the files with "small" in the name. They have wider gaps, so the petals stay separate.
+
+Colours
+- Ink    #17171A   RGB 23, 23, 26
+- Lilac  #CBC2E6   RGB 203, 194, 230
+- White  #FFFFFF   RGB 255, 255, 255
+
+Rules
+- Use one colour for the whole symbol.
+- Keep empty space around it, at least the width of its largest petal.
+- Do not turn, flip, stretch, outline or add effects to it.
+
+The App icon folder has a light icon (the main one) and a dark one for dark mode.
+The "maskable" icons have extra room for Android, which crops icons into different shapes.

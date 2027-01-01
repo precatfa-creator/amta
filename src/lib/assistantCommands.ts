@@ -36,7 +36,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   {
     command: '/tomorrow',
     labelEn: 'Tomorrow',
-    labelAr: 'بكرة',
+    labelAr: 'غداً',
     descEn: 'Preview tomorrow’s appointments & tasks',
     descAr: 'نظرة على مواعيد ومهام الغد',
   },
@@ -50,7 +50,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
   {
     command: '/free',
     labelEn: 'Free slots',
-    labelAr: 'الأوقات الفاضية',
+    labelAr: 'الأوقات المتاحة',
     descEn: 'Find the next open 1-hour slot & gaps today',
     descAr: 'اعرض أقرب ساعة متاحة وفراغات اليوم',
   },
@@ -76,7 +76,7 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
     descAr: 'أنشئ موعداً أو مهمة مباشرة من المحادثة',
     hasArg: true,
     argHintEn: 'Call Sara tomorrow at 4pm',
-    argHintAr: 'اتصال مع سارة بكرة الساعة 4',
+    argHintAr: 'اتصال مع سارة غداً الساعة 4',
   },
   {
     command: '/clear',
@@ -98,7 +98,7 @@ function formatDaySection(dateStr: string, items: ScheduleItem[], lang: Language
   const occs = getOccurrencesForDate(items, dateStr, true).filter((o) => o.item.status !== 'cancelled');
   if (occs.length === 0) {
     return isAr
-      ? '> يومك فاضي تماماً — وقت ممتاز للتركيز أو الراحة.'
+      ? '> اليوم متاح بالكامل — وقت ممتاز للتركيز أو الراحة.'
       : '> Your day is completely open — great time for deep work or rest.';
   }
 
@@ -201,12 +201,12 @@ export function runLocalSlashCommand(
             : '**Today**'
           : i === 1
             ? isAr
-              ? '**بكرة**'
+              ? '**غداً**'
               : '**Tomorrow**'
             : formatDateLabel(d, lang, { weekday: 'short', day: false });
       const dateLabel = formatDateLabel(d, lang, { month: 'short' });
       const first = occs[0]
-        ? `${occs[0].startTime ? `\`${formatTimeDisplay(occs[0].startTime, lang)}\` ` : ''}${occs[0].item.title}`
+        ? `${occs[0].startTime ? `\`${formatTimeDisplay(occs[0].startTime, lang)}\` ` : ''}**${occs[0].item.title}**`
         : isAr
           ? 'يوم مفتوح'
           : 'Open day';
@@ -224,13 +224,13 @@ export function runLocalSlashCommand(
     if (nextFree) {
       lines.push(
         isAr
-          ? `> أقرب **ساعة فاضية**: **${formatDateLabel(nextFree.date, lang, { weekday: 'long', month: 'short' })}** من \`${formatTimeDisplay(nextFree.slot.startTime, lang)}\` إلى \`${formatTimeDisplay(nextFree.slot.endTime, lang)}\``
+          ? `> أقرب **ساعة متاحة**: **${formatDateLabel(nextFree.date, lang, { weekday: 'long', month: 'short' })}** من \`${formatTimeDisplay(nextFree.slot.startTime, lang)}\` إلى \`${formatTimeDisplay(nextFree.slot.endTime, lang)}\``
           : `> Next **free hour**: **${formatDateLabel(nextFree.date, lang, { weekday: 'long', month: 'short' })}** from \`${formatTimeDisplay(nextFree.slot.startTime, lang)}\` to \`${formatTimeDisplay(nextFree.slot.endTime, lang)}\``
       );
     } else {
       lines.push(
         isAr
-          ? '> لا توجد ساعة فارغة متواصلة ضمن أوقات العمل خلال الـ 14 يوماً القادمة.'
+          ? '> لا توجد ساعة فارغة متواصلة ضمن أوقات العمل خلال 14 يوماً القادمة.'
           : '> No continuous free hour found inside working hours in the next 14 days.'
       );
     }
@@ -321,7 +321,7 @@ export function runLocalSlashCommand(
     if (!arg) {
       return {
         reply: isAr
-          ? '### طريقة استخدام `/add`\nاكتب تفاصيل الموعد أو المهمة بعد الأمر، مثلاً:\n- `/add اجتماع مع سارة بكرة الساعة 3`\n- `/add إرسال التقرير الخميس`'
+          ? '### طريقة استخدام `/add`\nاكتب تفاصيل الموعد أو المهمة بعد الأمر، مثلاً:\n- `/add اجتماع مع سارة غداً الساعة 3`\n- `/add إرسال التقرير الخميس`'
           : '### How to use `/add`\nType the details right after the command, for example:\n- `/add Call Sara tomorrow at 4pm`\n- `/add Send proposal on Sunday`',
         suggestedAction: null,
       };

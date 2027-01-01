@@ -7,6 +7,7 @@ import { createServer as createViteServer } from 'vite';
 import type { Request, Response, NextFunction } from 'express';
 import type { AppSettings, ScheduleItem, SyncOperation } from './src/types.ts';
 import { generateIcsCalendar } from './src/lib/ics.ts';
+import { gzipJson } from './server/gzipJson';
 import { store, toSafeDeviceRecord } from './server/store.ts';
 import {
   broadcastBadge,
@@ -180,6 +181,7 @@ function sanitizeItem(raw: Partial<ScheduleItem>, existingId?: string): Schedule
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
     completedAt: status === 'completed' ? raw.completedAt || now : null,
     deleted: Boolean(raw.deleted),
+    deletedAt: raw.deleted ? raw.deletedAt || now : null,
   };
 }
 
@@ -210,7 +212,13 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: '2mb' }));
+  const parseJson = express.json({ limit: '2mb' });
+  const parseBackup = express.json({ limit: '50mb' });
+  app.use((req, res, next) => {
+    // Backups can be much larger. They are read later, once the passcode has been checked.
+    if (req.path === '/api/import/json') next();
+    else parseJson(req, res, next);
+  });
 
   const authRateLimit = createRateLimiter(12, 60_000);
   const pushRateLimit = createRateLimiter(30, 60_000);
@@ -303,6 +311,7 @@ async function startServer() {
   // Protected API router
   const api = express.Router();
   api.use(requireAuthIfEnabled);
+  api.use(gzipJson);
 
   api.get('/bootstrap', (req, res) => {
     const data = store.getAll();
@@ -398,34 +407,51 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Trash: deleted items stay restorable for a few days
+  api.get('/trash', (_req, res) => {
+    res.json({ items: store.getTrash() });
+  });
+
+  api.delete('/trash', (_req, res) => {
+    store.purgeItems(store.getTrash().map((i) => i.id));
+    res.json({ ok: true });
+  });
+
+  api.delete('/trash/:id', (req, res) => {
+    store.purgeItems([req.params.id]);
+    res.json({ ok: true });
+  });
+
   // Batch offline sync endpoint with Last-Write-Wins timestamp resolution
   api.post('/sync', (req, res) => {
     const ops = Array.isArray(req.body?.operations) ? (req.body.operations as SyncOperation[]) : [];
     const processedOpIds: string[] = [];
 
-    for (const op of ops) {
-      try {
-        if (op.entity === 'item') {
-          if (op.action === 'delete') {
-            store.deleteItem(op.entityId);
-          } else {
-            const payload = op.payload as Partial<ScheduleItem>;
-            const existing = store.findItem(op.entityId);
-            if (!existing || (payload.updatedAt && payload.updatedAt >= existing.updatedAt)) {
-              const sanitized = sanitizeItem({ ...existing, ...payload }, op.entityId);
-              store.upsertItem(sanitized);
+    store.batch(() => {
+      for (const op of ops) {
+        try {
+          if (op.entity === 'item' && !store.isPurged(op.entityId)) {
+            if (op.action === 'delete') {
+              store.deleteItem(op.entityId);
+            } else {
+              const payload = op.payload as Partial<ScheduleItem>;
+              const existing = store.findItem(op.entityId);
+              if (!existing || (payload.updatedAt && payload.updatedAt >= existing.updatedAt)) {
+                const sanitized = sanitizeItem({ ...existing, ...payload }, op.entityId);
+                store.upsertItem(sanitized);
+              }
             }
+          } else if (op.entity === 'settings') {
+            const payload = op.payload as Partial<AppSettings>;
+            store.updateSettings(payload);
           }
-        } else if (op.entity === 'settings') {
-          const payload = op.payload as Partial<AppSettings>;
-          store.updateSettings(payload);
+          processedOpIds.push(op.opId);
+        } catch {
+          // Keep invalid op marked processed to prevent infinite retry loop
+          processedOpIds.push(op.opId);
         }
-        processedOpIds.push(op.opId);
-      } catch {
-        // Keep invalid op marked processed to prevent infinite retry loop
-        processedOpIds.push(op.opId);
       }
-    }
+    });
 
     res.json({
       processedOpIds,
@@ -801,7 +827,9 @@ async function startServer() {
       res.status(isMissingKey ? 503 : 502).json({
         error: isMissingKey
           ? 'Assistant is not configured yet. Set GEMINI_API_KEY in your server environment to enable conversational answers.'
-          : 'Could not reach the assistant right now. Core scheduling remains fully available.',
+          : /credits are depleted|payment_required/i.test(msg)
+            ? 'GEMINI_NO_CREDIT'
+            : 'Could not reach the assistant right now. Core scheduling remains fully available.',
       });
     }
   });
@@ -827,7 +855,7 @@ async function startServer() {
     res.send(ics);
   });
 
-  api.post('/import/json', (req, res) => {
+  api.post('/import/json', parseBackup, (req, res) => {
     try {
       const rawItems = Array.isArray(req.body?.items) ? req.body.items : null;
       if (!rawItems) {
@@ -848,6 +876,9 @@ async function startServer() {
   });
 
   app.use('/api', api);
+
+  store.purgeExpiredTrash();
+  setInterval(() => store.purgeExpiredTrash(), 60 * 60_000).unref();
 
   // Start backend Web Push / reminder scheduler
   startReminderScheduler();

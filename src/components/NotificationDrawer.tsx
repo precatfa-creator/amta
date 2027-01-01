@@ -172,7 +172,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onMarkAllRead}
-                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-sage transition-colors hover:bg-sage-soft whitespace-nowrap"
+                  className="rounded-full px-2.5 py-1.5 text-xs font-medium text-sage transition-colors hover:bg-sage-soft whitespace-nowrap"
                 >
                   {t.actions.markAllRead}
                 </button>
@@ -182,7 +182,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={t.actions.close}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -220,9 +220,9 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(f.id)}
-                  className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-sage text-white dark:text-[#0D151B]'
+                      ? 'bg-sage text-white dark:text-brand-ink'
                       : 'bg-surface-subtle text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -324,7 +324,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                           type="button"
                           aria-label={t.actions.delete}
                           onClick={() => onDismiss(n.id)}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-subtle hover:text-ink"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-subtle hover:text-ink"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -338,7 +338,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                               onMarkRead(n.id);
                               onAckNotification?.(n.id, 'acknowledged');
                             }}
-                            className="flex items-center gap-1 rounded-lg bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
+                            className="flex items-center gap-1 rounded-full bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
                           >
                             <Check className="h-3 w-3" aria-hidden="true" />
                             <span>{t.actions.done}</span>
@@ -347,14 +347,14 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => onSnooze(n.id, 15)}
-                          className="rounded-lg bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
+                          className="rounded-full bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
                         >
                           {t.notifications.snooze15}
                         </button>
                         <button
                           type="button"
                           onClick={() => onSnooze(n.id, 60)}
-                          className="rounded-lg bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
+                          className="rounded-full bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
                         >
                           {t.notifications.snooze60}
                         </button>

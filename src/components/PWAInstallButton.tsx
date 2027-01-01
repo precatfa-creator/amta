@@ -33,7 +33,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ lang, compac
       <button
         type="button"
         onClick={handleClick}
-        className={`flex items-center justify-center gap-2 rounded-xl border border-border-hair bg-surface text-ink transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage whitespace-nowrap shrink-0 ${
+        className={`btn-secondary flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
           compact ? 'px-3 py-1.5 text-xs font-medium' : 'w-full px-3.5 py-2 text-sm font-medium'
         }`}
       >
@@ -57,7 +57,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ lang, compac
                 type="button"
                 aria-label={t.close}
                 onClick={() => setShowIOSGuide(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -70,7 +70,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ lang, compac
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
-              className="mt-5 w-full rounded-xl bg-sage px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B]"
+              className="btn-primary mt-5 w-full px-4 py-2.5 text-sm font-medium"
             >
               {t.close}
             </button>

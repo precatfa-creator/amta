@@ -11,14 +11,14 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'push-sw.js'],
+        includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-192x192.png', 'pwa-maskable-512x512.png', 'notification-badge-96x96.png', 'push-sw.js'],
         manifest: {
           id: '/',
           name: 'Amta — أمتى',
           short_name: 'Amta',
           description: 'Calm personal scheduling and productivity assistant for appointments, commitments, availability, and reliable reminders.',
-          theme_color: '#1D6F96',
-          background_color: '#F3F8FA',
+          theme_color: '#8F84B8',
+          background_color: '#F7F5FB',
           display: 'standalone',
           display_override: ['standalone', 'window-controls-overlay'],
           orientation: 'portrait-primary',
@@ -68,6 +68,12 @@ export default defineConfig(() => {
               purpose: 'any',
             },
             {
+              src: '/pwa-maskable-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
               src: '/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
@@ -78,7 +84,7 @@ export default defineConfig(() => {
         workbox: {
           importScripts: ['/push-sw.js'],
           cleanupOutdatedCaches: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,otf}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [

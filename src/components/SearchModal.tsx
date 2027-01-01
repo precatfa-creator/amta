@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { Language, ScheduleItem } from '../types';
 import {
@@ -9,6 +9,7 @@ import {
 } from '../lib/i18n';
 import { formatDateLabel, formatTimeDisplay } from '../lib/timezone';
 
+import { ShowMore, usePaged } from './ShowMore';
 interface SearchModalProps {
   open: boolean;
   onClose: () => void;
@@ -26,6 +27,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const t = translations[lang];
+  const isAr = lang === 'ar';
 
   useEffect(() => {
     if (open) setQuery('');
@@ -40,8 +42,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
+  // Typing stays smooth while a long list is searched.
+  const deferredQuery = useDeferredValue(query);
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     const active = items.filter((i) => !i.deleted);
     if (!q) {
       return active.slice(0, 8);
@@ -60,7 +64,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [query, items, t]);
+  }, [deferredQuery, items, lang]);
+  const paged = usePaged(results, deferredQuery, 30);
 
   if (!open) return null;
 
@@ -74,12 +79,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-amta-modal flex max-h-[75dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-hair bg-surface shadow-[0_24px_60px_rgba(15,20,17,0.22)]">
+      <div className="animate-amta-modal flex max-h-[75dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-hair bg-surface shadow-[0_24px_60px_rgba(23,23,26,0.22)]">
         <div className="flex shrink-0 items-center gap-3 border-b border-border-hair px-4 py-3.5">
           <Search className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" />
           <input
             type="search"
             autoFocus
+            dir={query ? 'auto' : undefined}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.search.placeholder}
@@ -90,7 +96,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.actions.close}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-subtle hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -101,7 +107,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             <p className="px-4 py-8 text-center text-sm text-ink-muted">{t.search.empty}</p>
           ) : (
             <ul className="space-y-0.5">
-              {results.map((item) => (
+              {paged.visible.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
@@ -113,7 +119,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   >
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`truncate text-sm font-medium ${
+                        dir="auto"
+                        className={`truncate text-sm font-medium ${isAr ? 'text-right' : 'text-left'} ${
                           item.status === 'completed' ? 'text-ink-faint line-through' : 'text-ink'
                         }`}
                       >
@@ -139,6 +146,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               ))}
             </ul>
           )}
+          <ShowMore auto lang={lang} remaining={paged.remaining} onShowMore={paged.showMore} />
         </div>
       </div>
     </div>

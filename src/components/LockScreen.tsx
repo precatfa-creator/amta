@@ -30,10 +30,10 @@ export const LockScreen: React.FC<LockScreenProps> = ({ lang, onUnlock }) => {
     <div className="flex min-h-[100dvh] items-center justify-center bg-canvas px-4 py-6">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-2xl border border-border-hair bg-surface p-6 shadow-[0_12px_36px_rgba(20,24,22,0.06)] sm:p-8"
+        className="w-full max-w-sm rounded-2xl border border-border-hair bg-surface p-6 shadow-[0_12px_36px_rgba(23,23,26,0.06)] sm:p-8"
       >
         <div className="flex items-center gap-3">
-          <AmtaLogo size={36} />
+          <AmtaLogo lang={lang} size={44} />
           <div>
             <h1 className="text-lg font-semibold text-ink">{t.auth.title}</h1>
             <p className="text-xs text-ink-muted">{t.brand}</p>
@@ -53,7 +53,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ lang, onUnlock }) => {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-5 w-full rounded-xl bg-sage px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:text-[#0D151B]"
+          className="btn-primary mt-5 w-full px-4 py-2.5 text-sm font-medium"
         >
           {t.auth.submit}
         </button>

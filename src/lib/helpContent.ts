@@ -41,7 +41,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         {
           heading: 'The pages',
           bullets: [
-            'Today: your day as an arc, your timeline, open slots, overdue items, and a look at tomorrow.',
+            'Today: your day as an arc, a live countdown to what comes next, your timeline, open slots, overdue items, and a look at tomorrow.',
             'Calendar: day, week, month, and agenda views.',
             'Tasks: everything still open, with filters.',
             'Assistant: ask about your schedule or add items by chat.',
@@ -57,7 +57,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
         {
           heading: 'The sidebar',
-          body: 'Types, Categories, Priorities, and People each open a list page. Use the button at the top, or `Ctrl+B`, to shrink it to icons or open it again. On a phone, open it from the menu button in the top bar. Amta remembers your choice on each device.',
+          body: 'Types, Categories, Priorities, and People each open a list page. Use the button at the top, or `Ctrl+B`, to shrink it to icons or open it again. You can also click or drag its edge, or double-click an empty spot in it. Scroll the mouse wheel over it to move between pages. On a phone, open it from the menu button in the top bar, or swipe the page sideways to move between the tabs at the bottom. Amta remembers your choice on each device.',
         },
       ],
     },
@@ -68,7 +68,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         {
           heading: 'الصفحات',
           bullets: [
-            'اليوم: يومك على شكل قوس والجدول الزمني والأوقات المتاحة والمتأخرات ونظرة على بكرة.',
+            'اليوم: يومك على شكل قوس وعدّ تنازلي للموعد القادم والجدول الزمني والأوقات المتاحة والمتأخرات ونظرة على الغد.',
             'التقويم: عرض باليوم أو الأسبوع أو الشهر أو الأجندة.',
             'المهام: كل ما لم يكتمل بعد، مع التصفية.',
             'المساعد: اسأل عن جدولك أو أضف عناصر بالمحادثة.',
@@ -84,7 +84,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
         {
           heading: 'القائمة الجانبية',
-          body: 'النوع والتصنيف والأولوية والأشخاص يفتح كل منها صفحة قائمة. استخدم الزر في أعلاها أو `Ctrl+B` لتصغيرها إلى أيقونات أو فتحها. على الهاتف افتحها من زر القائمة في الشريط العلوي. يتذكر أمتى اختيارك على كل جهاز.',
+          body: 'النوع والتصنيف والأولوية والأشخاص يفتح كل منها صفحة قائمة. استخدم الزر في أعلاها أو `Ctrl+B` لتصغيرها إلى أيقونات أو فتحها. يمكنك أيضًا النقر على حافتها أو سحبها، أو النقر مرتين على مكان فارغ فيها. حرّك عجلة الفأرة فوقها للتنقل بين الصفحات. على الهاتف افتحها من زر القائمة في الشريط العلوي، أو اسحب الصفحة جانبياً للتنقل بين التبويبات في الأسفل. يتذكر أمتى اختيارك على كل جهاز.',
         },
       ],
     },
@@ -119,7 +119,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       sections: [
         {
           heading: 'اكتب جملة',
-          body: 'افتح الإضافة السريعة بالزر أو بمفتاح `Q`، ثم اكتب مثلاً `اجتماع مع أحمد بكرة الساعة 12`. يملأ أمتى العنوان والتاريخ والوقت والشخص والنوع. راجع الحقول قبل الحفظ.',
+          body: 'افتح الإضافة السريعة بالزر أو بمفتاح `Q`، ثم اكتب مثلاً `اجتماع مع أحمد غداً الساعة 12`. يملأ أمتى العنوان والتاريخ والوقت والشخص والنوع. راجع الحقول قبل الحفظ.',
         },
         {
           heading: 'حقول مفيدة',
@@ -149,7 +149,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             'Drag an event to another time or day to reschedule it. On a phone, hold it for a moment first. You can undo right after.',
             'With a mouse, drag the bottom edge of an event to change how long it lasts.',
             'Press an empty slot to add something there.',
-            'On a phone, swipe sideways to change the day or month.',
+            'On a phone, swipe the calendar sideways to change the day or month. Swiping the area above it changes the page.',
             'Repeated copies of an event cannot be dragged. Open the event and change its date instead.',
           ],
         },
@@ -169,7 +169,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             'اسحب الموعد إلى وقت أو يوم آخر لإعادة جدولته. على الهاتف اضغط عليه مطولاً أولاً. يمكنك التراجع مباشرة.',
             'بالفأرة، اسحب الحافة السفلية للموعد لتغيير مدته.',
             'اضغط على وقت فارغ للإضافة فيه.',
-            'على الهاتف اسحب جانبياً لتغيير اليوم أو الشهر.',
+            'على الهاتف اسحب التقويم جانبياً لتغيير اليوم أو الشهر. السحب في المنطقة التي فوقه يغيّر الصفحة.',
             'لا يمكن سحب النسخ المتكررة من موعد. افتح الموعد وغيّر تاريخه.',
           ],
         },
@@ -208,6 +208,14 @@ export const HELP_TOPICS: HelpTopic[] = [
           body: 'Use the dropdowns above the list. You can combine type, category, and priority.',
         },
         {
+          heading: 'Several items at once',
+          body: 'Press Select, tick the items, then mark them done or delete them together. Deleting a repeating item removes all its repeats.',
+        },
+        {
+          heading: 'Trash',
+          body: 'Amta asks before it deletes an item, then keeps it in the Trash for 3 days. Open Trash from the sidebar to restore an item or delete it for good.',
+        },
+        {
           heading: 'Finishing something',
           body: 'When you mark an item done, a small window lets you write how it went and add follow-up tasks. You can skip it or undo.',
         },
@@ -238,6 +246,14 @@ export const HELP_TOPICS: HelpTopic[] = [
           body: 'استخدم القوائم المنسدلة فوق القائمة. يمكنك الجمع بين النوع والتصنيف والأولوية.',
         },
         {
+          heading: 'عدة عناصر معاً',
+          body: 'اضغط «تحديد» واختر العناصر، ثم علّمها كمنجزة أو احذفها معاً. حذف عنصر متكرر يحذف كل تكراراته.',
+        },
+        {
+          heading: 'سلة المهملات',
+          body: 'يسألك أمتى قبل حذف أي عنصر، ثم يحتفظ به في سلة المهملات 3 أيام. افتحها من القائمة الجانبية لاستعادة عنصر أو حذفه نهائياً.',
+        },
+        {
           heading: 'عند الإنجاز',
           body: 'عند إكمال عنصر تظهر نافذة صغيرة لكتابة ملاحظة وإضافة مهام متابعة. يمكنك التخطي أو التراجع.',
         },
@@ -253,7 +269,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       sections: [
         {
           heading: 'Commands',
-          body: 'Type `/` at the start of a message to see the list.',
+          body: 'Press a shortcut above the message box, or type `/` at the start of a message to see the full list.',
           bullets: [
             '`/today`, `/tomorrow`, `/week`: your schedule.',
             '`/free`: your next open hour and the gaps left today.',
@@ -279,13 +295,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       sections: [
         {
           heading: 'الأوامر',
-          body: 'اكتب `/` في بداية الرسالة لعرض القائمة.',
+          body: 'اضغط أحد الاختصارات فوق مربع الكتابة، أو اكتب `/` في بداية الرسالة لعرض القائمة كاملة.',
           bullets: [
             '`/today` و `/tomorrow` و `/week`: جدولك.',
             '`/free`: أقرب ساعة متاحة والفراغات المتبقية اليوم.',
             '`/overdue`: العناصر المتأخرة.',
             '`/people`: العناصر المفتوحة حسب الشخص.',
-            '`/add اتصال مع سارة بكرة الساعة 4`: يجهّز عنصراً لتأكيده.',
+            '`/add اتصال مع سارة غداً الساعة 4`: يجهّز عنصراً لتأكيده.',
             '`/clear`: يبدأ محادثة جديدة.',
           ],
         },

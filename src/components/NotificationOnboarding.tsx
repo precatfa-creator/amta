@@ -110,7 +110,7 @@ export const NotificationOnboarding: React.FC<NotificationOnboardingProps> = ({
               type="button"
               onClick={handleDismiss}
               aria-label={isAr ? 'إغلاق' : 'Dismiss'}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-subtle hover:text-ink"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-subtle hover:text-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -172,7 +172,7 @@ export const NotificationOnboarding: React.FC<NotificationOnboardingProps> = ({
     <div className="rounded-2xl border border-sage/25 bg-gradient-to-br from-sage-soft/60 via-surface to-surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage text-white dark:text-[#0D151B]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage text-white dark:text-brand-ink">
             <Bell className="h-4 w-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -189,7 +189,7 @@ export const NotificationOnboarding: React.FC<NotificationOnboardingProps> = ({
                 type="button"
                 disabled={enabling}
                 onClick={() => void handleEnable()}
-                className="rounded-xl bg-sage px-3.5 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:text-[#0D151B]"
+                className="btn-primary px-3.5 py-2 text-xs font-medium"
               >
                 {enabling
                   ? isAr
@@ -203,7 +203,7 @@ export const NotificationOnboarding: React.FC<NotificationOnboardingProps> = ({
                 <button
                   type="button"
                   onClick={handleDismiss}
-                  className="rounded-xl px-3 py-2 text-xs font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                  className="rounded-full px-3 py-2 text-xs font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink"
                 >
                   {isAr ? 'لاحقاً' : 'Maybe later'}
                 </button>
@@ -216,7 +216,7 @@ export const NotificationOnboarding: React.FC<NotificationOnboardingProps> = ({
             type="button"
             onClick={handleDismiss}
             aria-label={isAr ? 'إغلاق' : 'Dismiss'}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-subtle hover:text-ink"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-subtle hover:text-ink"
           >
             <X className="h-3.5 w-3.5" />
           </button>

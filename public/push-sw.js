@@ -69,7 +69,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: notif.body || payload.body || '',
     icon: notif.icon || '/pwa-192x192.png',
-    badge: notif.badge || '/pwa-192x192.png',
+    badge: notif.badge || '/notification-badge-96x96.png',
     dir,
     lang,
     tag: notif.tag || payload.tag || ('amta-' + Date.now()),

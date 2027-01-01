@@ -25,6 +25,8 @@ interface SearchableSelectProps {
   size?: 'sm' | 'md';
 }
 
+/** Longer lists are narrowed down by typing. */
+const MAX_SHOWN = 100;
 const MAX_MENU_HEIGHT = 280;
 const MENU_GAP = 6;
 const VIEWPORT_MARGIN = 10;
@@ -97,7 +99,7 @@ export function SearchableSelect({
     );
   }, [onCreate, options, trimmedQuery]);
 
-  const totalChoices = filtered.length + (canCreate ? 1 : 0);
+  const totalChoices = Math.min(filtered.length, MAX_SHOWN) + (canCreate ? 1 : 0);
 
   useEffect(() => {
     setHighlightIdx(0);
@@ -289,7 +291,7 @@ export function SearchableSelect({
               width: pos.width,
               transformOrigin: pos.placeAbove ? 'bottom center' : 'top center',
             }}
-            className="animate-amta-popover fixed z-[75] overflow-hidden rounded-xl border border-border-hair bg-surface-elevated shadow-[0_16px_40px_rgba(18,35,46,0.18)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.52)]"
+            className="animate-amta-popover fixed z-[75] overflow-hidden rounded-xl border border-border-hair bg-surface-elevated shadow-[0_16px_40px_rgba(23,23,26,0.18)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.52)]"
           >
             {/* Search / create input */}
             <div className="flex items-center gap-2 border-b border-border-hair px-2.5 py-2">
@@ -317,7 +319,7 @@ export function SearchableSelect({
                     inputRef.current?.focus();
                   }}
                   aria-label={isAr ? 'مسح البحث' : 'Clear search'}
-                  className="rounded p-0.5 text-ink-faint hover:bg-surface-subtle hover:text-ink"
+                  className="rounded-full p-0.5 text-ink-faint hover:bg-surface-subtle hover:text-ink"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -341,7 +343,7 @@ export function SearchableSelect({
                       highlightIdx === 0 ? 'bg-sage-soft' : 'hover:bg-sage-soft/75'
                     }`}
                   >
-                    <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md bg-sage text-white dark:text-[#0D151B]">
+                    <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md bg-sage text-white dark:text-brand-ink">
                       <Plus className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" />
                     </span>
                     <span className="truncate">
@@ -352,7 +354,7 @@ export function SearchableSelect({
                 </li>
               )}
 
-              {filtered.map((opt, idx) => {
+              {filtered.slice(0, MAX_SHOWN).map((opt, idx) => {
                 const choiceIdx = canCreate ? idx + 1 : idx;
                 const active = opt.value === value;
                 const highlighted = highlightIdx === choiceIdx;
@@ -394,7 +396,7 @@ export function SearchableSelect({
                           onRemoveCustom(opt.value);
                         }}
                         aria-label={isAr ? `حذف ${opt.label}` : `Remove ${opt.label}`}
-                        className="me-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint opacity-70 transition-colors hover:bg-coral-soft hover:text-coral hover:opacity-100"
+                        className="me-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint opacity-70 transition-colors hover:bg-coral-soft hover:text-coral hover:opacity-100"
                       >
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>

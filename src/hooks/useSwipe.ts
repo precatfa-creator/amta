@@ -10,6 +10,10 @@ interface SwipeOptions {
   onSwipe: (direction: 1 | -1) => void;
   /** Return true to ignore the gesture, e.g. while an event is being dragged. */
   isBlocked?: () => boolean;
+  /** Return true to leave a touch alone from the start. */
+  ignoreStart?: (e: TouchEvent) => boolean;
+  /** Move the element with the finger. On by default. */
+  follow?: boolean;
 }
 
 /** Horizontal swipe on touch screens. The element should have `touch-action: pan-y`. */
@@ -22,18 +26,23 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: SwipeOptio
     if (!el) return;
     let origin: { x: number; y: number } | null = null;
     let horizontal = false;
+    const follows = latest.current.follow !== false;
+    // Lets an outer swipe area see that this one handles its own touches.
+    el.dataset.swipeArea = '';
 
     const reset = () => {
       origin = null;
       horizontal = false;
+      if (!follows) return;
       el.style.transition = 'transform 160ms ease-out';
       el.style.transform = '';
     };
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return reset();
+      if (latest.current.ignoreStart?.(e)) return;
       origin = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       horizontal = false;
-      el.style.transition = '';
+      if (follows) el.style.transition = '';
     };
     const onMove = (e: TouchEvent) => {
       if (!origin) return;
@@ -48,7 +57,7 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: SwipeOptio
         if (Math.abs(dx) < AXIS_LOCK_DISTANCE) return;
         horizontal = true;
       }
-      el.style.transform = `translateX(${dx * 0.35}px)`;
+      if (follows) el.style.transform = `translateX(${dx * 0.35}px)`;
     };
     const onEnd = (e: TouchEvent) => {
       const dx = origin && horizontal ? e.changedTouches[0].clientX - origin.x : 0;

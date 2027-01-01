@@ -133,11 +133,12 @@ export async function saveCachedNotifications(notifs: NotificationItem[]): Promi
   } catch {}
 }
 
-export async function enqueueSyncOp(op: SyncOperation): Promise<void> {
+export async function enqueueSyncOp(...ops: SyncOperation[]): Promise<void> {
   try {
     const db = await openDb();
     const tx = db.transaction(STORE_QUEUE, 'readwrite');
-    tx.objectStore(STORE_QUEUE).put(op);
+    const store = tx.objectStore(STORE_QUEUE);
+    for (const op of ops) store.put(op);
     await txDone(tx);
   } catch {}
 }

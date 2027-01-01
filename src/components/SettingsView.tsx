@@ -36,6 +36,7 @@ import {
 } from '../lib/pushClient';
 import { apiFetch } from '../lib/api';
 import { CustomSelect } from './CustomSelect';
+import { CustomTimePicker } from './CustomTimePicker';
 import { ToggleSwitch } from './CustomCheck';
 import { PWAInstallButton } from './PWAInstallButton';
 import { NotificationOnboarding } from './NotificationOnboarding';
@@ -332,7 +333,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   key={dayIdx}
                   type="button"
                   onClick={() => toggleWorkDay(dayIdx)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? 'border-sage bg-sage-soft text-sage'
                       : 'border-border-hair bg-surface text-ink-muted hover:text-ink'
@@ -350,32 +351,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <label htmlFor="amta-ws" className="mb-1 block text-xs font-medium text-ink-muted">
               {isAr ? 'بداية الدوام' : 'Start'}
             </label>
-            <input
+            <CustomTimePicker
               id="amta-ws"
-              type="time"
+              lang={lang}
+              ariaLabel={isAr ? 'بداية الدوام' : 'Start'}
               value={settings.workingHours.startTime}
-              onChange={(e) =>
+              onChange={(time) =>
                 void onUpdateSettings({
-                  workingHours: { ...settings.workingHours, startTime: e.target.value },
+                  workingHours: { ...settings.workingHours, startTime: time },
                 })
               }
-              className="w-full rounded-xl border border-border-hair bg-canvas px-3 py-2 text-xs text-ink tabular-nums focus:border-sage focus:outline-none"
             />
           </div>
           <div>
             <label htmlFor="amta-we" className="mb-1 block text-xs font-medium text-ink-muted">
               {isAr ? 'نهاية الدوام' : 'End'}
             </label>
-            <input
+            <CustomTimePicker
               id="amta-we"
-              type="time"
+              lang={lang}
+              ariaLabel={isAr ? 'نهاية الدوام' : 'End'}
               value={settings.workingHours.endTime}
-              onChange={(e) =>
+              onChange={(time) =>
                 void onUpdateSettings({
-                  workingHours: { ...settings.workingHours, endTime: e.target.value },
+                  workingHours: { ...settings.workingHours, endTime: time },
                 })
               }
-              className="w-full rounded-xl border border-border-hair bg-canvas px-3 py-2 text-xs text-ink tabular-nums focus:border-sage focus:outline-none"
             />
           </div>
         </div>
@@ -407,7 +408,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => void onTestNotification()}
-              className="rounded-xl border border-border-hair bg-surface px-3 py-2 text-xs font-medium text-ink hover:bg-surface-subtle whitespace-nowrap"
+              className="btn-secondary px-3 py-2 text-xs font-medium whitespace-nowrap"
             >
               {t.actions.testNotification}
             </button>
@@ -415,10 +416,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               disabled={!isPushSupported()}
               onClick={() => void handleTogglePush()}
-              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition-opacity disabled:opacity-40 whitespace-nowrap ${
+              className={`px-3.5 py-2 text-xs font-medium whitespace-nowrap ${
                 pushSubscribed
-                  ? 'border border-border-hair bg-surface text-ink-muted hover:text-ink'
-                  : 'bg-sage text-white dark:text-[#0D151B]'
+                  ? 'btn-secondary' : 'btn-primary'
               }`}
             >
               {pushSubscribed ? t.actions.cancel : t.actions.enable}
@@ -546,7 +546,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             />
                             <button
                               type="submit"
-                              className="rounded-lg bg-sage px-2 py-1 text-[11px] font-medium text-white dark:text-[#0D151B]"
+                              className="btn-primary px-2 py-1 text-[11px] font-medium"
                             >
                               {isAr ? 'حفظ' : 'Save'}
                             </button>
@@ -580,7 +580,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             setEditingDeviceId(dev.id);
                             setEditingDeviceName(dev.deviceName);
                           }}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-faint hover:bg-surface-subtle hover:text-ink"
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-ink-faint hover:bg-surface-subtle hover:text-ink"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -589,7 +589,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         type="button"
                         aria-label={isAr ? 'إزالة الجهاز' : 'Remove device'}
                         onClick={() => void onRemoveDevice(dev.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-faint hover:bg-amber-soft hover:text-amber-warm"
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-ink-faint hover:bg-amber-soft hover:text-amber-warm"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -619,19 +619,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
               <span>{st.morningTime}</span>
             </label>
-            <input
-              type="time"
-              aria-label={st.morningTime}
+            <CustomTimePicker
+              lang={lang}
+              ariaLabel={st.morningTime}
               value={settings.notifications.morningSummaryTime}
-              onChange={(e) =>
+              onChange={(time) =>
                 void onUpdateSettings({
                   notifications: {
                     ...settings.notifications,
-                    morningSummaryTime: e.target.value,
+                    morningSummaryTime: time,
                   },
                 })
               }
-              className="rounded-lg border border-border-hair bg-canvas px-2.5 py-1.5 text-xs text-ink tabular-nums"
+              className="w-34"
             />
           </div>
 
@@ -651,19 +651,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
               <span>{st.eveningTime}</span>
             </label>
-            <input
-              type="time"
-              aria-label={st.eveningTime}
+            <CustomTimePicker
+              lang={lang}
+              ariaLabel={st.eveningTime}
               value={settings.notifications.eveningSummaryTime}
-              onChange={(e) =>
+              onChange={(time) =>
                 void onUpdateSettings({
                   notifications: {
                     ...settings.notifications,
-                    eveningSummaryTime: e.target.value,
+                    eveningSummaryTime: time,
                   },
                 })
               }
-              className="rounded-lg border border-border-hair bg-canvas px-2.5 py-1.5 text-xs text-ink tabular-nums"
+              className="w-34"
             />
           </div>
         </div>
@@ -679,7 +679,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   key={min}
                   type="button"
                   onClick={() => toggleDefaultReminder(min)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                     active
                       ? 'border-sage bg-sage-soft text-sage'
                       : 'border-border-hair bg-surface text-ink-muted hover:text-ink'
@@ -710,28 +710,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>{st.quietHours}</span>
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="time"
-              aria-label="Quiet hours start"
+            <CustomTimePicker
+              lang={lang}
+              ariaLabel={isAr ? 'بداية ساعات الهدوء' : 'Quiet hours start'}
               value={settings.notifications.quietHoursStart}
-              onChange={(e) =>
+              onChange={(time) =>
                 void onUpdateSettings({
-                  notifications: { ...settings.notifications, quietHoursStart: e.target.value },
+                  notifications: { ...settings.notifications, quietHoursStart: time },
                 })
               }
-              className="rounded-lg border border-border-hair bg-canvas px-2.5 py-1.5 text-xs text-ink tabular-nums"
+              className="w-34"
             />
             <span className="text-xs text-ink-faint">–</span>
-            <input
-              type="time"
-              aria-label="Quiet hours end"
+            <CustomTimePicker
+              lang={lang}
+              ariaLabel={isAr ? 'نهاية ساعات الهدوء' : 'Quiet hours end'}
               value={settings.notifications.quietHoursEnd}
-              onChange={(e) =>
+              onChange={(time) =>
                 void onUpdateSettings({
-                  notifications: { ...settings.notifications, quietHoursEnd: e.target.value },
+                  notifications: { ...settings.notifications, quietHoursEnd: time },
                 })
               }
-              className="rounded-lg border border-border-hair bg-canvas px-2.5 py-1.5 text-xs text-ink tabular-nums"
+              className="w-34"
             />
           </div>
         </div>
@@ -809,7 +809,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => void onShareSummary()}
-              className="flex items-center gap-1.5 rounded-xl border border-border-hair bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle whitespace-nowrap"
+              className="btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap"
             >
               <Share2 className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
               <span>{isAr ? 'مشاركة اليوم' : 'Share today'}</span>
@@ -818,7 +818,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               disabled={!isOnline}
               onClick={() => void onSyncNow()}
-              className="flex items-center gap-1.5 rounded-xl border border-border-hair bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle disabled:opacity-40 whitespace-nowrap"
+              className="btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.actions.syncNow}</span>
@@ -885,7 +885,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 rounded-xl border border-border-hair bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle whitespace-nowrap"
+            className="btn-secondary flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium whitespace-nowrap"
           >
             <Upload className="h-3.5 w-3.5 text-lavender" aria-hidden="true" />
             <span>{t.actions.importJson}</span>
@@ -935,7 +935,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
             <button
               type="submit"
-              className="rounded-xl bg-surface-subtle px-3.5 py-2 text-xs font-medium text-ink hover:bg-sage hover:text-white dark:hover:text-[#0D151B] whitespace-nowrap"
+              className="rounded-full bg-surface-subtle px-3.5 py-2 text-xs font-medium text-ink hover:bg-sage hover:text-white dark:hover:text-brand-ink whitespace-nowrap"
             >
               {newPasscode
                 ? st.setPasscode

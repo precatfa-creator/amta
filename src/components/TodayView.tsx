@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  ChevronDown,
   Clock,
   MapPin,
   Plus,
@@ -19,9 +20,7 @@ import {
 import { getGreetingPhrase } from '../lib/greetings';
 import {
   findNextAvailableSlot,
-  formatCountdown,
   getAvailableSlots,
-  getNextUpcomingOccurrence,
   getOccurrencesForDate,
   getOverdueItems,
 } from '../lib/schedule';
@@ -33,9 +32,13 @@ import {
   getZonedNow,
   timeToMinutes,
 } from '../lib/timezone';
+import { ShowMore, usePaged } from './ShowMore';
 import { DayHoverPopover, DayPreviewSheet } from './DayPreviewPopover';
 import { CompleteButton } from './CompleteButton';
 import { DayArc } from './DayArc';
+import { UpNextCard } from './UpNextCard';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useNow } from '../hooks/useNow';
 import { CustomDatePicker } from './CustomDatePicker';
 
 interface TodayViewProps {
@@ -63,8 +66,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const tz = settings.timezone;
   const t = translations[lang];
   const isRtl = lang === 'ar';
+  const isPhone = useMediaQuery('(max-width: 639px)');
 
-  const zoned = getZonedNow(tz);
+  const zoned = getZonedNow(tz, new Date(useNow(60_000)));
   const isToday = selectedDate === zoned.date;
 
   const [greetingSeed, setGreetingSeed] = useState(() => {
@@ -72,6 +76,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return now.getHours() * 3 + now.getDate() + Math.floor(Math.random() * 5);
   });
   const [hoverPreview, setHoverPreview] = useState<{ date: string; rect: DOMRect } | null>(null);
+  const [showOverdue, setShowOverdue] = useState(false);
   const [sheetDate, setSheetDate] = useState<string | null>(null);
   const hoverEnterRef = React.useRef<number | null>(null);
   const hoverLeaveRef = React.useRef<number | null>(null);
@@ -135,13 +140,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [items, selectedDate, settings.workingHours, isToday, zoned.minutes]
   );
 
-  const nextUp = useMemo(() => getNextUpcomingOccurrence(items, tz), [items, tz]);
   const nextFreeHour = useMemo(
     () => findNextAvailableSlot(items, settings.workingHours, 60, tz, 14),
     [items, settings.workingHours, tz]
   );
 
   const overdueItems = useMemo(() => getOverdueItems(items, tz), [items, tz]);
+
+  const overduePaged = usePaged(overdueItems, 'overdue', 10);
 
   const tomorrowOccurrences = useMemo(
     () => getOccurrencesForDate(items, addDays(selectedDate, 1), false).slice(0, 5),
@@ -172,58 +178,137 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }, [zoned.date, selectedDate]);
 
 
+  const backToToday = !isToday && (
+    <button
+      type="button"
+      onClick={() => onSelectDate(zoned.date)}
+      className="rounded-full px-3 py-1.5 text-sm font-medium text-sage transition-colors hover:bg-sage-soft"
+    >
+      {t.actions.today}
+    </button>
+  );
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 pb-10">
-      {/* Header & effortless date navigation */}
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm text-ink-muted">
-            {formatDateLabel(selectedDate, lang, { weekday: 'long', month: 'long', year: true })}
-            <span className="mx-2 text-ink-faint" aria-hidden="true">·</span>
-            <span className="tabular-nums">{tz.replace('_', ' ')}</span>
-          </p>
-          <div className="mt-1 flex items-start gap-2">
-            <h1 className="text-xl font-semibold leading-snug tracking-tight text-ink sm:text-2xl lg:text-[26px]" style={{ textWrap: 'balance' }}>
-              {isToday ? greeting : formatDateLabel(selectedDate, lang, { weekday: 'long', month: 'short' })}
-            </h1>
-            {isToday && (
+  const overdueSection = overdueItems.length > 0 && (
+    <section className="rounded-2xl border border-coral/25 bg-coral-soft/50 p-3.5 sm:p-5">
+      <h2 className={`text-xs font-semibold text-coral ${isPhone && !showOverdue ? '' : 'mb-3'}`}>
+        <button
+          type="button"
+          disabled={!isPhone}
+          aria-expanded={isPhone ? showOverdue : undefined}
+          onClick={() => setShowOverdue((shown) => !shown)}
+          className="flex w-full items-center gap-2 disabled:cursor-default"
+        >
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            {t.today.overdue} · {overdueItems.length}
+          </span>
+          {isPhone && (
+            <ChevronDown
+              className={`ms-auto h-4 w-4 transition-transform ${showOverdue ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      </h2>
+      {(!isPhone || showOverdue) && (
+        <ul className="space-y-2.5">
+          {overduePaged.visible.map((item) => (
+            <li key={item.id} className="flex items-start justify-between gap-2.5">
+              <CompleteButton
+                done={false}
+                urgent
+                label={`${t.actions.done} "${item.title}"`}
+                onClick={() => onToggleComplete(item)}
+              />
               <button
                 type="button"
-                aria-label={lang === 'ar' ? 'تغيير العبارة' : 'Another greeting'}
-                onClick={() => setGreetingSeed((s) => s + 1)}
-                className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-surface-subtle hover:text-sage focus-visible:outline-2 focus-visible:outline-sage"
+                onClick={() => onEditItem(item)}
+                className="min-w-0 flex-1 text-start"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <p dir="auto" className={`truncate text-sm font-medium text-ink ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+                  {item.title}
+                </p>
+                <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
+                  {[
+                    item.date ? formatDateLabel(item.date, lang, { weekday: 'short', month: 'short' }) : '',
+                    item.startTime ? formatTimeDisplay(item.startTime, lang) : '',
+                    item.person || '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
               </button>
-            )}
+            </li>
+          ))}
+          <li className="empty:hidden">
+            <ShowMore lang={lang} remaining={overduePaged.remaining} onShowMore={overduePaged.showMore} />
+          </li>
+        </ul>
+      )}
+    </section>
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-4 pb-10 sm:space-y-8">
+      {/* Header & effortless date navigation */}
+      {isPhone ? (
+        // On a phone the date itself is the title, and tapping it picks another day.
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0">
+            <CustomDatePicker
+              asTitle
+              value={selectedDate}
+              onChange={onSelectDate}
+              lang={lang}
+              timezone={tz}
+              weekStartsOn={settings.weekStartsOn}
+              items={items}
+            />
+          </h1>
+          {backToToday}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm text-ink-muted">
+              {formatDateLabel(selectedDate, lang, { weekday: 'long', month: 'long', year: true })}
+              <span className="mx-2 text-ink-faint" aria-hidden="true">·</span>
+              <span className="tabular-nums">{tz.replace('_', ' ')}</span>
+            </p>
+            <div className="mt-1 flex items-start gap-2">
+              <h1 className="text-xl font-semibold leading-snug tracking-tight text-ink sm:text-2xl lg:text-[26px]" style={{ textWrap: 'balance' }}>
+                {isToday ? greeting : formatDateLabel(selectedDate, lang, { weekday: 'long', month: 'short' })}
+              </h1>
+              {isToday && (
+                <button
+                  type="button"
+                  aria-label={lang === 'ar' ? 'تغيير العبارة' : 'Another greeting'}
+                  onClick={() => setGreetingSeed((s) => s + 1)}
+                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-subtle hover:text-sage focus-visible:outline-2 focus-visible:outline-sage"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {backToToday}
+            <CustomDatePicker
+              value={selectedDate}
+              onChange={onSelectDate}
+              lang={lang}
+              timezone={tz}
+              weekStartsOn={settings.weekStartsOn}
+              ariaLabel={t.today.jumpToDate}
+              items={items}
+              size="sm"
+              compact
+              className="min-w-[144px]"
+            />
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!isToday && (
-            <button
-              type="button"
-              onClick={() => onSelectDate(zoned.date)}
-              className="rounded-xl px-3 py-1.5 text-sm font-medium text-sage transition-colors hover:bg-sage-soft"
-            >
-              {t.actions.today}
-            </button>
-          )}
-          <CustomDatePicker
-            value={selectedDate}
-            onChange={onSelectDate}
-            lang={lang}
-            timezone={tz}
-            weekStartsOn={settings.weekStartsOn}
-            ariaLabel={t.today.jumpToDate}
-            items={items}
-            size="sm"
-            compact
-            className="min-w-[144px]"
-          />
-        </div>
-      </div>
+      )}
 
       {/* Horizontal quick day scroller with stacked task dots & hover/tap preview */}
       <div className="grid grid-cols-7 gap-1 sm:gap-2">
@@ -249,11 +334,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
               }}
               className={`flex min-w-0 flex-col items-center rounded-xl border px-0.5 py-2 transition-colors sm:py-2.5 ${
                 active
-                  ? 'border-sage bg-sage text-white shadow-sm dark:text-[#0D151B]'
-                  : 'border-border-hair bg-surface text-ink hover:border-sage/40 hover:bg-surface-subtle'
+                  ? 'border-sage bg-sage text-white shadow-sm dark:text-brand-ink'
+                  : 'border-border-hair bg-surface text-ink hover:border-sage/40 hover:bg-surface-subtle max-sm:border-transparent max-sm:bg-transparent'
               }`}
             >
-              <span className={`text-[11px] font-medium ${active ? 'text-white/85 dark:text-[#0D151B]/75' : 'text-ink-muted'}`}>
+              <span className={`text-[11px] font-medium ${active ? 'text-white/85 dark:text-brand-ink/75' : 'text-ink-muted'}`}>
                 {d === zoned.date ? t.actions.today : dayShort}
               </span>
               <span className="mt-0.5 text-base font-semibold tabular-nums">{dayNum}</span>
@@ -265,21 +350,21 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         key={occ.occurrenceId}
                         className={`h-1.5 w-1.5 rounded-full ${
                           active
-                            ? 'bg-white/90 dark:bg-[#0D151B]/80'
+                            ? 'bg-white/90 dark:bg-brand-ink/80'
                             : occ.hasConflict
                               ? 'bg-coral'
                               : getCategoryStyle(occ.item.category).dot
                         }`}
                       />
                     ))}
-                    {count > 3 && (
-                      <span className={`text-[9px] font-semibold tabular-nums ${active ? 'text-white/85 dark:text-[#0D151B]/75' : 'text-sage'}`}>
+                    {count > 3 && !isPhone && (
+                      <span className={`text-[9px] font-semibold tabular-nums ${active ? 'text-white/85 dark:text-brand-ink/75' : 'text-sage'}`}>
                         +{count - 3}
                       </span>
                     )}
                   </>
-                ) : (
-                  <span className={`text-[11px] tabular-nums ${active ? 'text-white/70 dark:text-[#0D151B]/60' : 'text-ink-faint'}`}>
+                ) : isPhone ? null : (
+                  <span className={`text-[11px] tabular-nums ${active ? 'text-white/70 dark:text-brand-ink/60' : 'text-ink-faint'}`}>
                     —
                   </span>
                 )}
@@ -290,7 +375,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </div>
 
       {/* The day at a glance, next to what comes next */}
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-3 sm:gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <DayArc
             key={selectedDate}
@@ -301,83 +386,35 @@ export const TodayView: React.FC<TodayViewProps> = ({
             onEdit={(occ) => onEditItem(occ.item)}
           />
         </div>
-        <div className="flex flex-col justify-between rounded-2xl border border-border-hair bg-surface p-4 sm:p-6 lg:col-span-5">
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-ink-muted">{t.today.nextUp}</p>
-              {nextUp && (
-                <p className={`text-xs font-medium text-sage tabular-nums sm:text-sm whitespace-nowrap ${isRtl ? '' : 'font-mono'}`}>
-                  {formatCountdown(nextUp.minutesUntil, nextUp.isOngoing, lang)}
-                  <span className="ms-1.5 text-[11px] font-normal text-ink-faint">
-                    · {formatDuration(nextUp.occurrence.item.durationMinutes, lang)}
-                  </span>
-                </p>
-              )}
-            </div>
-            {nextUp ? (
-              <>
+        <div className="lg:col-span-5">
+          <UpNextCard items={items} settings={settings} onEditItem={onEditItem} compact={isPhone}>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-hair pt-3.5 text-xs">
+              <span className="text-ink-muted">
+                {t.today.nextFreeHour}:{' '}
+                <strong className="font-medium text-ink tabular-nums">
+                  {nextFreeHour
+                    ? `${formatDateLabel(nextFreeHour.date, lang, { weekday: 'short', month: 'short' })} · ${formatTimeDisplay(nextFreeHour.slot.startTime, lang)}`
+                    : '—'}
+                </strong>
+              </span>
+              {nextFreeHour && (
                 <button
                   type="button"
-                  onClick={() => onEditItem(nextUp.occurrence.item)}
-                  className="mt-2 block text-start text-lg font-semibold leading-snug text-ink transition-colors hover:text-sage sm:text-xl"
+                  onClick={() => onOpenQuickAdd(nextFreeHour.date, nextFreeHour.slot.startTime)}
+                  className="font-medium text-sage transition-opacity hover:opacity-80 whitespace-nowrap"
                 >
-                  {nextUp.occurrence.item.title}
+                  {t.today.scheduleItem}
                 </button>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                  <span className="tabular-nums">
-                    {formatDateLabel(nextUp.occurrence.date, lang, { weekday: 'short', month: 'short' })}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">
-                    {formatTimeDisplay(nextUp.occurrence.startTime, lang)}
-                  </span>
-                  {nextUp.occurrence.item.person && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{nextUp.occurrence.item.person}</span>
-                    </>
-                  )}
-                  {nextUp.occurrence.item.location && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{nextUp.occurrence.item.location}</span>
-                    </>
-                  )}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-lg font-semibold text-ink">{t.today.noUpcoming}</p>
-                <p className="mt-1 text-xs text-ink-muted">{t.today.noUpcomingSub}</p>
-              </>
-            )}
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-hair pt-3.5 text-xs">
-            <span className="text-ink-muted">
-              {t.today.nextFreeHour}:{' '}
-              <strong className="font-medium text-ink tabular-nums">
-                {nextFreeHour
-                  ? `${formatDateLabel(nextFreeHour.date, lang, { weekday: 'short', month: 'short' })} · ${formatTimeDisplay(nextFreeHour.slot.startTime, lang)}`
-                  : '—'}
-              </strong>
-            </span>
-            {nextFreeHour && (
-              <button
-                type="button"
-                onClick={() => onOpenQuickAdd(nextFreeHour.date, nextFreeHour.slot.startTime)}
-                className="font-medium text-sage transition-opacity hover:opacity-80 whitespace-nowrap"
-              >
-                {t.today.scheduleItem}
-              </button>
-            )}
-          </div>
+              )}
+            </div>
+          </UpNextCard>
         </div>
-
       </div>
 
+      {isPhone && overdueSection}
+
       {/* Main two-column workspace: Timeline + Side responsibilities */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 max-sm:pt-2 sm:gap-8 lg:grid-cols-12">
         {/* Left column: Chronological timeline & open slots */}
         <section className="space-y-4 lg:col-span-7">
           <div className="flex items-center justify-between">
@@ -390,7 +427,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenQuickAdd(selectedDate)}
-              className="flex items-center gap-1 text-xs font-medium text-sage transition-opacity hover:opacity-80"
+              className="flex items-center gap-1 text-xs font-medium text-sage transition-opacity hover:opacity-80 max-sm:hidden"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.actions.quickAdd}</span>
@@ -410,7 +447,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenQuickAdd(selectedDate, '10:00')}
-                  className="mt-4 rounded-xl bg-sage px-4 py-2 text-xs font-medium text-white dark:text-[#0D151B]"
+                  className="btn-primary mt-4 px-4 py-2 text-xs font-medium"
                 >
                   {t.today.scheduleItem}
                 </button>
@@ -448,15 +485,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             done ? 'text-ink-faint line-through' : 'text-ink'
                           }`}
                         >
-                          {occ.item.title}
+                          <bdi>{occ.item.title}</bdi>
                         </button>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                          <span>{getTypeLabel(occ.item.type, lang)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{getCategoryLabel(occ.item.category, lang)}</span>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 sm:gap-x-2 text-xs text-ink-muted">
+                          <span className="max-sm:hidden">{getTypeLabel(occ.item.type, lang)}</span>
+                          <span aria-hidden="true" className="max-sm:hidden">·</span>
+                          <span className="max-sm:hidden">{getCategoryLabel(occ.item.category, lang)}</span>
                           {occ.item.person && (
                             <>
-                              <span aria-hidden="true">·</span>
+                              <span aria-hidden="true" className="max-sm:hidden">·</span>
                               <span className="inline-flex items-center gap-1">
                                 <User className="h-3 w-3 text-ink-faint" aria-hidden="true" />
                                 {occ.item.person}
@@ -465,7 +502,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           )}
                           {occ.item.location && (
                             <>
-                              <span aria-hidden="true">·</span>
+                              <span aria-hidden="true" className="max-sm:hidden">·</span>
                               <span className="inline-flex items-center gap-1">
                                 <MapPin className="h-3 w-3 text-ink-faint" aria-hidden="true" />
                                 {occ.item.location}
@@ -474,7 +511,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           )}
                           {occ.item.recurrence.frequency !== 'none' && (
                             <>
-                              <span aria-hidden="true">·</span>
+                              <span aria-hidden="true" className="max-sm:hidden">·</span>
                               <span className="inline-flex items-center gap-1">
                                 <Repeat className="h-3 w-3 text-ink-faint" aria-hidden="true" />
                                 {t.recurrence[occ.item.recurrence.frequency]}
@@ -483,7 +520,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           )}
                           {occ.hasConflict && (
                             <>
-                              <span aria-hidden="true">·</span>
+                              <span aria-hidden="true" className="max-sm:hidden">·</span>
                               <span className="inline-flex items-center gap-1 font-medium text-coral">
                                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                                 {t.today.conflict}
@@ -506,7 +543,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
 
           {/* Open / Available time slots */}
-          <div className="pt-2">
+          <div className={`pt-2 ${availableSlots.length === 0 ? 'max-sm:hidden' : ''}`}>
             <h3 className="mb-2.5 text-xs font-medium text-ink-muted">
               {t.today.openSlots} · {settings.workingHours.startTime}–{settings.workingHours.endTime}
             </h3>
@@ -525,7 +562,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     key={`${slot.startTime}-${slot.endTime}`}
                     type="button"
                     onClick={() => onOpenQuickAdd(selectedDate, slot.startTime)}
-                    className="rounded-xl border border-border-hair bg-surface px-3 py-2 text-xs text-ink transition-colors hover:border-sage hover:bg-sage-soft hover:text-sage tabular-nums"
+                    className="btn-secondary px-3 py-2 text-xs tabular-nums"
                   >
                     <span className="font-medium">
                       {formatTimeDisplay(slot.startTime, lang)} – {formatTimeDisplay(slot.endTime, lang)}
@@ -540,47 +577,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
         {/* Right column: Overdue + Today's Tasks & Commitments + Tomorrow Preview */}
         <aside className="space-y-6 lg:col-span-5">
-          {/* Overdue responsibilities */}
-          {overdueItems.length > 0 && (
-            <section className="rounded-2xl border border-coral/25 bg-coral-soft/50 p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-xs font-semibold text-coral">
-                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {t.today.overdue} · {overdueItems.length}
-                  </span>
-                </h2>
-              </div>
-              <ul className="space-y-2.5">
-                {overdueItems.map((item) => (
-                  <li key={item.id} className="flex items-start justify-between gap-2.5">
-                    <CompleteButton
-                      done={false}
-                      urgent
-                      label={`${t.actions.done} "${item.title}"`}
-                      onClick={() => onToggleComplete(item)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onEditItem(item)}
-                      className="min-w-0 flex-1 text-start"
-                    >
-                      <p className="truncate text-sm font-medium text-ink">{item.title}</p>
-                      <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
-                        {[
-                          item.date ? formatDateLabel(item.date, lang, { weekday: 'short', month: 'short' }) : '',
-                          item.startTime ? formatTimeDisplay(item.startTime, lang) : '',
-                          item.person || '',
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {!isPhone && overdueSection}
 
           {/* Today's tasks & commitments */}
           <section>
@@ -609,7 +606,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                               done ? 'text-ink-faint line-through' : 'text-ink'
                             }`}
                           >
-                            {occ.item.title}
+                            <bdi>{occ.item.title}</bdi>
                           </p>
                           <p className="mt-0.5 text-xs text-ink-muted">
                             {[getTypeLabel(occ.item.type, lang), occ.item.person, getCategoryLabel(occ.item.category, lang)]
@@ -659,7 +656,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         onClick={() => onEditItem(occ.item)}
                         className="min-w-0 flex-1 text-start"
                       >
-                        <p className="truncate text-sm font-medium text-ink">{occ.item.title}</p>
+                        <p dir="auto" className={`truncate text-sm font-medium text-ink ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+                          {occ.item.title}
+                        </p>
                         <p className="truncate text-xs text-ink-muted">
                           {[
                             occ.startTime ? formatTimeDisplay(occ.startTime, lang) : t.today.allDay,

@@ -7,6 +7,7 @@ import type { FacetRow, ListView } from '../lib/facets';
 import { buildPath } from '../lib/routes';
 import { getOverdueItems } from '../lib/schedule';
 
+import { ShowMore, usePaged } from './ShowMore';
 type SortColumn = 'label' | 'open' | 'overdue' | 'total';
 interface SortState {
   column: SortColumn;
@@ -68,6 +69,8 @@ export const FacetListView: React.FC<FacetListViewProps> = ({
     });
   }, [rows, query, sort, lang]);
 
+  const paged = usePaged(visibleRows, JSON.stringify([listView, query, sort]));
+
   const toggleSort = (column: SortColumn) =>
     setSort((prev) =>
       prev?.column === column
@@ -113,7 +116,7 @@ export const FacetListView: React.FC<FacetListViewProps> = ({
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-sage px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B] whitespace-nowrap"
+            className="btn-primary flex items-center gap-1.5 px-4 py-2 text-sm font-medium whitespace-nowrap"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{isAr ? 'إضافة' : 'Add'}</span>
@@ -192,7 +195,7 @@ export const FacetListView: React.FC<FacetListViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-hair">
-              {visibleRows.map((row) => {
+              {paged.visible.map((row) => {
                 const dot = getFacetDot(facet, row.value);
                 if (renaming === row.value) {
                   return (
@@ -267,6 +270,7 @@ export const FacetListView: React.FC<FacetListViewProps> = ({
           </table>
         )}
       </div>
+      <ShowMore auto lang={lang} remaining={paged.remaining} onShowMore={paged.showMore} />
     </div>
   );
 };
@@ -294,7 +298,7 @@ const RowAction: React.FC<{ label: string; onClick: () => void; children: React.
       e.stopPropagation();
       onClick();
     }}
-    className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-surface-subtle hover:text-ink"
+    className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-subtle hover:text-ink"
   >
     {children}
   </button>
@@ -344,7 +348,7 @@ const NameForm: React.FC<{
           type="submit"
           aria-label={t.actions.save}
           disabled={!name.trim()}
-          className="flex h-8 w-8 items-center justify-center rounded-lg bg-sage text-white disabled:opacity-40 dark:text-[#0D151B]"
+          className="btn-primary flex h-8 w-8 items-center justify-center"
         >
           <Check className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -352,7 +356,7 @@ const NameForm: React.FC<{
           type="button"
           aria-label={t.actions.cancel}
           onClick={onCancel}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-subtle"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

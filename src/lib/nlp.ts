@@ -91,9 +91,9 @@ function extractPerson(raw: string): string | undefined {
   const arMatch = arAttachedCall || raw.match(/(?:مع|متابعة مع|وعدت|لـ)\s+([\u0621-\u064A]{2,20}(?:\s+[\u0621-\u064A]{2,20})?)/);
   if (arMatch) {
     const candidate = arMatch[1]
-      .replace(/\s+(بكرة|غدا|غدًا|اليوم|بعد|الساعة|يوم|الاحد|الأحد|الخميس|الجمعة|السبت|الاثنين|الإثنين|الثلاثاء|الاربعاء|الأربعاء).*$/u, '')
+      .replace(/\s+(بكرة|غدا?(?=\s|$)|اليوم|بعد|الساعة|يوم|الاحد|الأحد|الخميس|الجمعة|السبت|الاثنين|الإثنين|الثلاثاء|الاربعاء|الأربعاء).*$/u, '')
       .trim();
-    if (candidate && candidate.length >= 2 && !/^(ساعتين|ساعة|اليوم|بكرة|غدا)$/.test(candidate)) {
+    if (candidate && candidate.length >= 2 && !/^(ساعتين|ساعة|اليوم|بكرة|غدا?)$/.test(candidate)) {
       return candidate;
     }
   }
@@ -200,10 +200,10 @@ export function parseNaturalInput(
 
   // 2. Date phrases
   if (!matchedDate) {
-    if (/بعد\s*بكرة|بعد\s*غد|day after tomorrow/.test(lower)) {
+    if (/بعد\s*بكرة|بعد\s*غد(?!اء)|day after tomorrow/.test(lower)) {
       date = addDays(zoned.date, 2);
       matchedDate = true;
-    } else if (/بكرة|بكرا|غدا|غدًا|\btomorrow\b/.test(lower)) {
+    } else if (/بكرة|بكرا|غد(?!اء)[اً]|الغد(?!اء)|\btomorrow\b/.test(lower)) {
       date = addDays(zoned.date, 1);
       matchedDate = true;
     } else if (/اليوم|النهارده|\btoday\b|\btonight\b/.test(lower)) {
@@ -249,7 +249,7 @@ export function parseNaturalInput(
       matchedTime = true;
     } else {
       // Arabic: الساعة 12، الساعة 4:30 مساء، الساعة 9 صباحا
-      const arTimeMatch = raw.match(/(?:الساعة|الساعه|ساعة|ع\s*الـ?)\s*(\d{1,2})(?::(\d{2}))?\s*(ص|صباحا|صباحًا|م|مساء|مساءً|ظهرا|ظهرًا|عصرا|ليلا)?/);
+      const arTimeMatch = raw.match(/(?:الساعة|الساعه|ساعة|ع\s*الـ?)\s*(\d{1,2})(?::(\d{2}))?\s*((?:صباح[اً]+|مساء[اً]*|ظهر[اً]+|عصر[اً]+|ليل[اً]+|ص|م)(?![\u0621-\u0652]))?/);
       const en12Match = lower.match(/(?:\bat\s+)?\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
       const en24Match = lower.match(/(?:\bat\s+)?\b([01]?\d|2[0-3]):([0-5]\d)\b/);
       const enAtBare = lower.match(/\bat\s+(\d{1,2})\b/);
@@ -258,9 +258,11 @@ export function parseNaturalInput(
         let hour = Number(arTimeMatch[1]);
         const min = Number(arTimeMatch[2] || 0);
         const meridiem = arTimeMatch[3] || '';
-        if (meridiem && /^(م|مساء|مساءً|عصرا|ليلا)$/.test(meridiem) && hour < 12) {
+        const lateNight = meridiem.startsWith('ليل') && (hour === 12 || hour < 6);
+        const noonHour = meridiem.startsWith('ظهر') && hour < 6;
+        if (!lateNight && hour < 12 && (noonHour || /^(م|عصر|ليل)/.test(meridiem))) {
           hour += 12;
-        } else if (meridiem && /^(ص|صباحا|صباحًا)$/.test(meridiem) && hour === 12) {
+        } else if (hour === 12 && (lateNight || meridiem.startsWith('ص'))) {
           hour = 0;
         } else if (!meridiem && hour >= 1 && hour <= 6) {
           // Practical daytime heuristic: "الساعة 4" usually means 4 PM
@@ -341,9 +343,9 @@ export function parseNaturalInput(
     .replace(/\b\d{1,2}(?::\d{2})\s*(?:am|pm)?\b/gi, '')
     .replace(/\b\d{1,2}\s*(?:am|pm)\b/gi, '')
     .replace(/\bfor\s+(?:\d+(?:\.\d+)?|half an|an?)\s*(?:h|hr|hrs|hour|hours|min|mins|minute|minutes)\b/gi, '')
-    .replace(/(?:بعد\s*بكرة|بعد\s*غد|بكرة|بكرا|غدا|غدًا|اليوم|النهارده|القادم|الجاي)/g, '')
+    .replace(/(?:بعد\s*بكرة|بعد\s*غد(?!اء)[اً]*|بكرة|بكرا|غد(?!اء)[اً]+|اليوم|النهارده|القادم|الجاي)/g, '')
     .replace(/بعد\s+(?:ساعتين|نصف\s+ساعة|ساعة|\d+\s*(?:ساعات|ساعة|دقيقة|دقائق|دقيقتين))/g, '')
-    .replace(/(?:الساعة|الساعه|ساعة)\s*\d{1,2}(?::\d{2})?\s*(?:ص|صباحا|صباحًا|م|مساء|مساءً|ظهرا|ظهرًا|عصرا|ليلا)?/g, '')
+    .replace(/(?:الساعة|الساعه|ساعة)\s*\d{1,2}(?::\d{2})?\s*(?:(?:صباح[اً]+|مساء[اً]*|ظهر[اً]+|عصر[اً]+|ليل[اً]+|ص|م)(?![\u0621-\u0652]))?/g, '')
     .replace(/(?:يوم\s+)?(?:الأحد|الاحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/g, '')
     .replace(/\b(?:كل\s+يوم|يوميا|يوميًا|كل\s+أسبوع|كل\s+اسبوع|أسبوعيا|اسبوعيًا|كل\s+شهر|شهريا|شهريًا)\b/g, '')
     .replace(/\s+/g, ' ')

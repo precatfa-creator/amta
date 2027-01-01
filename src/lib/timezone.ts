@@ -106,6 +106,23 @@ export function minutesToTime(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/**
+ * Reads a typed time such as `9:30`, `930pm`, `14:05` or `٩:٣٠ م` as HH:mm; null when it is not a time.
+ * `assumePm` decides 1–12 without AM/PM.
+ */
+export function parseTimeInput(text: string, assumePm: boolean): string | null {
+  const latin = text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const match = latin.trim().toLowerCase().match(/^(\d{1,2})(?:[:.]?(\d{2}))?\s*(am?|pm?|ص|م)?$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2] ?? 0);
+  const period = match[3];
+  if (hour > 23 || minute > 59) return null;
+  if (hour === 0 || hour > 12) return period ? null : minutesToTime(hour * 60 + minute);
+  const pm = period ? /^[pم]/.test(period) : assumePm;
+  return minutesToTime((hour % 12) * 60 + minute + (pm ? 12 * 60 : 0));
+}
+
 export function formatTimeDisplay(timeStr: string | null | undefined, lang: Language = 'en'): string {
   if (!timeStr) return '';
   const mins = timeToMinutes(timeStr);

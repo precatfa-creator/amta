@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Globe,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppView, Language } from '../types';
+import { useWheelStep } from '../hooks/useWheelStep';
 import { translations } from '../lib/i18n';
 import { AmtaLogo } from './AmtaLogo';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -35,6 +36,8 @@ interface SidebarProps {
   onToggleCollapsed: () => void;
   onCloseMobile: () => void;
   onNavigate: (view: AppView) => void;
+  /** Moves to the next (1) or previous (-1) page in sidebar order. */
+  onStep: (direction: 1 | -1) => void;
   onQuickAdd: () => void;
   onSearch: () => void;
   onOpenNotifications: () => void;
@@ -42,8 +45,70 @@ interface SidebarProps {
   onToggleTheme: () => void;
 }
 
+const RAIL_WIDTH = 68;
+const PANEL_WIDTH = 240;
+/** Pointer travel below this counts as a click on the border, not a drag. */
+const DRAG_THRESHOLD = 4;
+
+/** A second click this soon after a border toggle is a double-click, not a request to undo it. */
+const DOUBLE_CLICK_MS = 400;
+
+const isCollapsedWidth = (width: number) => width < (RAIL_WIDTH + PANEL_WIDTH) / 2;
+
 export const Sidebar: React.FC<SidebarProps> = (props) => {
-  const { lang, collapsed, mobileOpen, onCloseMobile } = props;
+  const { lang, collapsed, mobileOpen, onToggleCollapsed, onStep, onCloseMobile } = props;
+  const isAr = lang === 'ar';
+  const asideRef = useRef<HTMLElement>(null);
+  useWheelStep(asideRef, onStep);
+  const edgeToggledAt = useRef(0);
+  const dragRef = useRef<{ startX: number; startWidth: number; width: number; moved: boolean } | null>(null);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const restingWidth = collapsed ? RAIL_WIDTH : PANEL_WIDTH;
+  const showRail = dragWidth === null ? collapsed : isCollapsedWidth(dragWidth);
+
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { startX: e.clientX, startWidth: restingWidth, width: restingWidth, moved: false };
+  };
+
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    // The release can be missed, e.g. outside the window. Without this the border sticks to the mouse.
+    if (e.buttons === 0) return endDrag(e);
+    // The sidebar sits on the right in Arabic, so dragging left widens it there.
+    const travel = (e.clientX - drag.startX) * (isAr ? -1 : 1);
+    if (!drag.moved && Math.abs(travel) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    drag.width = Math.min(PANEL_WIDTH, Math.max(RAIL_WIDTH, drag.startWidth + travel));
+    setDragWidth(drag.width);
+  };
+
+  const cancelDrag = () => {
+    dragRef.current = null;
+    setDragWidth(null);
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    cancelDrag();
+    const secondClick = !drag.moved && e.timeStamp - edgeToggledAt.current < DOUBLE_CLICK_MS;
+    if (secondClick) return;
+    if (!drag.moved || isCollapsedWidth(drag.width) !== collapsed) {
+      edgeToggledAt.current = e.timeStamp;
+      onToggleCollapsed();
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
+    const onControl = (e.target as HTMLElement).closest('button, a, input, .fixed, [data-sidebar-edge]');
+    const endsEdgeClick = e.timeStamp - edgeToggledAt.current < DOUBLE_CLICK_MS;
+    if (!onControl && !endsEdgeClick) onToggleCollapsed();
+  };
+
   const drawerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,11 +130,39 @@ export const Sidebar: React.FC<SidebarProps> = (props) => {
   return (
     <>
       <aside
-        className={`hidden transition-[width] duration-200 ease-out md:sticky md:top-0 md:flex md:h-screen md:shrink-0 md:flex-col md:border-e md:border-border-hair md:bg-surface ${
-          collapsed ? 'md:w-[68px]' : 'md:w-60'
+        ref={asideRef}
+        // Otherwise a double-click here selects the nearest word on the page.
+        onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
+        onDoubleClick={handleDoubleClick}
+        style={{ width: dragWidth ?? restingWidth }}
+        className={`hidden select-none md:sticky md:top-0 md:z-20 md:flex md:h-screen md:shrink-0 md:flex-col md:border-e md:border-border-hair md:bg-surface ${
+          dragWidth === null ? 'transition-[width] duration-200 ease-out' : ''
         }`}
       >
-        {collapsed ? <SidebarRail {...props} /> : <SidebarPanel {...props} />}
+        {/* The full panel keeps its width and is clipped, so labels do not reflow mid-resize. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className={`flex min-h-0 flex-1 flex-col ${showRail ? '' : 'w-[239px]'}`}>
+            {showRail ? <SidebarRail {...props} /> : <SidebarPanel {...props} />}
+          </div>
+        </div>
+        {/* Mouse and touch shortcut only; keyboard users have the toggle button and Ctrl+B. */}
+        <div
+          data-sidebar-edge
+          aria-hidden="true"
+          title={isAr ? 'انقر أو اسحب لتغيير حجم القائمة' : 'Click or drag to resize the sidebar'}
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onLostPointerCapture={endDrag}
+          onPointerCancel={cancelDrag}
+          className="group absolute inset-y-0 -end-2 w-2.5 cursor-ew-resize touch-none"
+        >
+          <span
+            className={`absolute inset-y-0 start-0.5 w-0.5 transition-colors ${
+              dragWidth === null ? 'group-hover:bg-sage/40' : 'bg-sage/60'
+            }`}
+          />
+        </div>
       </aside>
 
       {mobileOpen && (
@@ -126,7 +219,7 @@ const SidebarRail: React.FC<SidebarProps> = ({
         onClick={onQuickAdd}
         title={t.actions.quickAdd}
         aria-label={t.actions.quickAdd}
-        className="my-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage text-white transition-opacity hover:opacity-90 dark:text-[#0D151B]"
+        className="btn-primary my-1 flex h-10 w-10 shrink-0 items-center justify-center"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -230,8 +323,8 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
   return (
     <>
       <div className="flex h-16 shrink-0 items-center gap-2.5 ps-5 pe-3">
-        <AmtaLogo size={28} />
-        <span className="flex-1 text-lg font-semibold tracking-tight text-ink whitespace-nowrap">
+        <AmtaLogo lang={lang} size={32} />
+        <span className="font-title flex-1 text-lg font-semibold tracking-tight text-ink whitespace-nowrap">
           {t.brand}
         </span>
         <button
@@ -240,7 +333,7 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
           aria-label={isDrawer ? t.actions.close : isAr ? 'طي القائمة' : 'Collapse sidebar'}
           title={isDrawer ? t.actions.close : isAr ? 'طي القائمة (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
           aria-expanded={isDrawer ? undefined : true}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
         >
           {isDrawer ? <X className="h-4 w-4" /> : <CollapseIcon className="h-4 w-4" />}
         </button>
@@ -250,7 +343,7 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
         <button
           type="button"
           onClick={go(onQuickAdd)}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-sage px-3.5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B] whitespace-nowrap"
+          className="btn-primary flex w-full items-center justify-center gap-2 px-3.5 py-2.5 text-sm font-medium whitespace-nowrap"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t.actions.quickAdd}</span>
@@ -310,7 +403,7 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
             type="button"
             onClick={go(onOpenNotifications)}
             aria-label={t.notifications.title}
-            className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="flex items-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             <Bell className="h-4 w-4" aria-hidden="true" />
             {unreadCount > 0 && <span className="tabular-nums text-sage">{unreadCount}</span>}
@@ -319,7 +412,7 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
             type="button"
             onClick={onToggleLanguage}
             aria-label={isAr ? 'Switch to English' : 'Switch to Arabic'}
-            className="flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+            className="flex items-center gap-1 rounded-full px-2.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
           >
             <Globe className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isAr ? 'EN' : 'AR'}</span>
@@ -328,7 +421,7 @@ const SidebarPanel: React.FC<SidebarProps & { isDrawer?: boolean }> = ({
             type="button"
             onClick={onToggleTheme}
             aria-label={isDark ? t.settings.light : t.settings.dark}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>

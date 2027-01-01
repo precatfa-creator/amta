@@ -93,7 +93,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
                 onClose?.();
               }}
               aria-label={`${t.actions.quickAdd} — ${dateStr}`}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-sage-soft text-sage transition-colors hover:bg-sage hover:text-white dark:hover:text-[#0D151B]"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-sage-soft text-sage transition-colors hover:bg-sage hover:text-white dark:hover:text-brand-ink"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -103,7 +103,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t.actions.close}
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle hover:text-ink"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -158,7 +158,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
                           done ? 'text-ink-faint line-through' : 'text-ink'
                         } ${isSheet ? 'text-sm' : ''}`}
                       >
-                        {occ.item.title}
+                        <bdi>{occ.item.title}</bdi>
                       </p>
                       <span
                         className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
@@ -213,7 +213,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
             onAddForDate(dateStr);
             onClose?.();
           }}
-          className={`flex w-full items-center justify-center gap-1.5 rounded-xl bg-sage font-medium text-white transition-opacity hover:opacity-90 dark:text-[#0D151B] ${
+          className={`btn-primary flex w-full items-center justify-center gap-1.5 font-medium ${
             isSheet ? 'px-4 py-2.5 text-sm' : 'px-3 py-1.5 text-xs'
           }`}
         >
@@ -296,7 +296,7 @@ export const DayHoverPopover: React.FC<DesktopHoverPopoverProps> = ({
         left: `${coords.left}px`,
         visibility: coords.ready ? 'visible' : 'hidden',
       }}
-      className="animate-amta-popover fixed z-50 flex w-[316px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-border-hair bg-surface-elevated shadow-[0_20px_50px_rgba(18,35,46,0.18)] dark:shadow-[0_22px_54px_rgba(0,0,0,0.52)]"
+      className="animate-amta-popover fixed z-50 flex w-[316px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border border-border-hair bg-surface-elevated shadow-[0_20px_50px_rgba(23,23,26,0.18)] dark:shadow-[0_22px_54px_rgba(0,0,0,0.52)]"
     >
       <DayPreviewBody {...contentProps} isSheet={false} />
     </div>,
@@ -335,7 +335,7 @@ export const DayPreviewSheet: React.FC<MobileDaySheetProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-amta-sheet flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-border-hair bg-surface-elevated shadow-[0_24px_60px_rgba(18,35,46,0.28)] sm:animate-amta-modal sm:rounded-2xl">
+      <div className="animate-amta-sheet flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-border-hair bg-surface-elevated shadow-[0_24px_60px_rgba(23,23,26,0.28)] sm:animate-amta-modal sm:rounded-2xl">
         <div className="flex shrink-0 justify-center pt-2.5 sm:hidden" aria-hidden="true">
           <div className="h-1 w-10 rounded-full bg-border-hair" />
         </div>

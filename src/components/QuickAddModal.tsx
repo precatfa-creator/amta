@@ -36,10 +36,12 @@ import {
 } from '../lib/i18n';
 import { parseNaturalInput } from '../lib/nlp';
 import { findConflictsForDraft } from '../lib/schedule';
-import { addDays, formatDateLabel, formatTimeDisplay, getZonedNow } from '../lib/timezone';
+import { addDays, formatDateLabel, formatDuration,
+  formatTimeDisplay, getZonedNow } from '../lib/timezone';
 import { apiFetch } from '../lib/api';
 import { CustomSelect } from './CustomSelect';
 import { CustomDatePicker } from './CustomDatePicker';
+import { CustomTimePicker } from './CustomTimePicker';
 import { CustomCheckbox } from './CustomCheck';
 import { SearchableSelect } from './SearchableSelect';
 
@@ -58,7 +60,8 @@ interface QuickAddModalProps {
   prefillDate?: string | null;
   prefillTime?: string | null;
   onSave: (item: ScheduleItem, isEdit: boolean) => Promise<void>;
-  onDelete?: (id: string) => Promise<void>;
+  /** Resolves to false when the user cancels. */
+  onDelete?: (item: ScheduleItem) => Promise<boolean>;
   aiConfigured: boolean;
   isOnline: boolean;
 }
@@ -354,7 +357,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-amta-modal flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border-hair bg-surface shadow-[0_24px_60px_rgba(15,20,17,0.22)] sm:rounded-2xl">
+      <div className="animate-amta-modal flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border-hair bg-surface shadow-[0_24px_60px_rgba(23,23,26,0.22)] sm:rounded-2xl">
         {/* Handle bar on mobile */}
         <div className="flex shrink-0 justify-center pt-2.5 sm:hidden" aria-hidden="true">
           <div className="h-1 w-10 rounded-full bg-border-hair" />
@@ -368,7 +371,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.actions.close}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -382,6 +385,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               <div className="flex items-center gap-2 rounded-xl border border-border-hair bg-surface-subtle/70 px-3 py-2 focus-within:border-sage focus-within:bg-surface">
                 <input
                   type="text"
+                  dir={nlInput ? 'auto' : undefined}
                   value={nlInput}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -398,7 +402,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     type="button"
                     disabled={aiParsing || (!nlInput.trim() && !title.trim())}
                     onClick={handleSmartAiParse}
-                    className="flex shrink-0 items-center gap-1.5 rounded-lg bg-lavender-soft px-2.5 py-1.5 text-xs font-medium text-lavender transition-opacity hover:opacity-85 disabled:opacity-40 whitespace-nowrap"
+                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-lavender-soft px-2.5 py-1.5 text-xs font-medium text-lavender transition-opacity hover:opacity-85 disabled:opacity-40 whitespace-nowrap"
                   >
                     <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{qt.enhanceWithAi}</span>
@@ -421,7 +425,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 ref={whatInputRef}
                 id="amta-what"
                 type="text"
-                value={title}
+                dir={title ? 'auto' : undefined}
+                  value={title}
                 onChange={(e) => {
                   setTitle(e.target.value);
                   if (validationError) setValidationError('');
@@ -484,18 +489,19 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     ariaLabel={qt.whenLabel}
                     items={items}
                     compact
-                    className="col-span-2 min-w-0 w-full sm:col-span-1"
+                    className="min-w-0 w-full"
                   />
-                  <input
+                  <CustomTimePicker
+                    clearable
                     id="amta-time"
-                    type="time"
                     value={allDay ? '' : startTime}
                     disabled={allDay}
-                    aria-label={qt.whenLabel}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full rounded-xl border border-border-hair bg-surface px-3 py-2 text-sm text-ink tabular-nums disabled:opacity-45 focus:border-sage focus:outline-none"
+                    lang={lang}
+                    ariaLabel={lang === 'ar' ? 'الوقت' : 'Time'}
+                    onChange={setStartTime}
+                    className="min-w-0"
                   />
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-border-hair bg-surface px-3 py-2">
+                  <div className="col-span-2 flex items-center justify-between gap-2 rounded-xl border border-border-hair bg-surface px-3 py-2 sm:col-span-1">
                     <CustomCheckbox
                       checked={allDay}
                       onChange={(checked) => {
@@ -507,18 +513,16 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                       className="whitespace-nowrap"
                     />
                     {!allDay && startTime && (
-                      <select
-                        aria-label={qt.durationLabel}
-                        value={durationMinutes}
-                        onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                        className="bg-transparent text-xs font-medium text-ink tabular-nums focus:outline-none"
-                      >
-                        {DURATION_PRESETS.map((m) => (
-                          <option key={m} value={m} className="bg-surface text-ink">
-                            {m}m
-                          </option>
-                        ))}
-                      </select>
+                      <CustomSelect
+                        size="sm"
+                        ariaLabel={qt.durationLabel}
+                        value={String(durationMinutes || 60)}
+                        onChange={(m) => setDurationMinutes(Number(m))}
+                        options={[...new Set([...DURATION_PRESETS, durationMinutes || 60])]
+                          .sort((a, b) => a - b)
+                          .map((m) => ({ value: String(m), label: formatDuration(m, lang) }))}
+                        className="-my-1 -me-1.5 min-w-0"
+                      />
                     )}
                   </div>
                 </div>
@@ -703,7 +707,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     <input
                       id="amta-location"
                       type="text"
-                      value={location}
+                      dir={location ? 'auto' : undefined}
+                  value={location}
                       onChange={(e) => setLocation(e.target.value)}
                       placeholder={qt.locationPlaceholder}
                       className="w-full rounded-xl border border-border-hair bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-sage focus:outline-none"
@@ -741,7 +746,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                           key={min}
                           type="button"
                           onClick={() => toggleReminder(min)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                             active
                               ? 'border-sage bg-sage-soft text-sage'
                               : 'border-border-hair bg-surface text-ink-muted hover:text-ink'
@@ -761,7 +766,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                             key={min}
                             type="button"
                             onClick={() => toggleReminder(min)}
-                            className="rounded-lg border border-sage bg-sage-soft px-2.5 py-1 text-xs font-medium text-sage"
+                            className="rounded-full border border-sage bg-sage-soft px-2.5 py-1 text-xs font-medium text-sage"
                           >
                             {formatReminderLabel(min, lang)} ×
                           </button>
@@ -782,7 +787,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                     <button
                       type="button"
                       onClick={addCustomReminder}
-                      className="flex items-center gap-1 rounded-lg border border-border-hair px-2.5 py-1 text-xs font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink"
+                      className="flex items-center gap-1 rounded-full border border-border-hair px-2.5 py-1 text-xs font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink"
                     >
                       <Plus className="h-3 w-3" />
                       <span>{t.actions.apply}</span>
@@ -797,7 +802,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   <textarea
                     id="amta-notes"
                     rows={3}
-                    value={notes}
+                    dir={notes ? 'auto' : undefined}
+                  value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={qt.notesPlaceholder}
                     className="w-full rounded-xl border border-border-hair bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-sage focus:outline-none"
@@ -815,10 +821,9 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    await onDelete(editingItem.id);
-                    onClose();
+                    if (await onDelete(editingItem)) onClose();
                   }}
-                  className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-coral transition-colors hover:bg-coral-soft"
+                  className="flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-coral transition-colors hover:bg-coral-soft"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t.actions.delete}</span>
@@ -833,7 +838,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-border-hair bg-surface px-3.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap sm:text-sm"
+                className="btn-secondary px-3.5 py-2 text-xs font-medium whitespace-nowrap sm:text-sm"
               >
                 {addedCount > 0 ? t.actions.done : t.actions.cancel}
               </button>
@@ -844,7 +849,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                   onClick={() => {
                     keepOpenRef.current = true;
                   }}
-                  className="rounded-xl border border-sage/35 bg-sage-soft px-3.5 py-2 text-xs font-medium text-sage transition-colors hover:bg-sage hover:text-white disabled:opacity-50 dark:hover:text-[#0D151B] whitespace-nowrap sm:text-sm"
+                  className="btn-soft px-3.5 py-2 text-xs font-medium whitespace-nowrap sm:text-sm"
                 >
                   {lang === 'ar' ? 'حفظ وإضافة آخر' : 'Save & add another'}
                 </button>
@@ -855,7 +860,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                 onClick={() => {
                   keepOpenRef.current = false;
                 }}
-                className="rounded-xl bg-sage px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:text-[#0D151B] whitespace-nowrap sm:px-5 sm:text-sm"
+                className="btn-primary px-4 py-2 text-xs font-medium whitespace-nowrap sm:px-5 sm:text-sm"
               >
                 {t.actions.save}
               </button>

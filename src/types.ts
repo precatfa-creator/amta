@@ -73,6 +73,8 @@ export interface ScheduleItem {
   pendingSync?: boolean;
   /** Deleted marker for tombstone sync */
   deleted?: boolean;
+  /** When it was moved to the trash */
+  deletedAt?: string | null;
 }
 
 export interface ResolvedOccurrence {
@@ -314,5 +316,5 @@ export interface ChatMessage {
   isError?: boolean;
 }
 
-export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help';
+export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help' | 'trash';
 export type CalendarViewMode = 'day' | 'week' | 'month' | 'agenda';

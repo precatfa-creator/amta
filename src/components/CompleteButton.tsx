@@ -23,7 +23,7 @@ export const CompleteButton: React.FC<CompleteButtonProps> = ({
     }}
     className={`group/check relative mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color,scale] duration-200 before:absolute before:-inset-2.5 before:content-[''] active:scale-90 ${
       done
-        ? 'border-sage bg-sage text-white dark:text-[#0D151B]'
+        ? 'border-sage bg-sage text-white dark:text-brand-ink'
         : urgent
           ? 'border-coral/60 text-coral hover:border-coral'
           : 'border-ink-faint/50 text-sage hover:border-sage'
