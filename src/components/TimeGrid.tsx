@@ -365,7 +365,7 @@ export const TimeGrid: React.FC<TimeGridProps> = ({
                           type="button"
                           onClick={() => onEditItem(o.item)}
                           className={`block w-full truncate rounded-md px-2 py-1 text-start text-xs font-medium ${cat.softBg} ${cat.text} ${
-                            o.item.status === 'completed' ? 'line-through opacity-50' : ''
+                            o.status === 'completed' ? 'line-through opacity-50' : ''
                           }`}
                         >
                           <span dir="auto" className="inline-block max-w-full truncate align-bottom">
@@ -447,7 +447,7 @@ export const TimeGrid: React.FC<TimeGridProps> = ({
                 {computeEventColumns(col.timed).map(({ occurrence: o, column, totalColumns }) => {
                   const cat = getCategoryStyle(o.item.category);
                   const height = Math.max(24, minutesToY(o.endMinutes! - o.startMinutes!) - 2);
-                  const done = o.item.status === 'completed';
+                  const done = o.status === 'completed';
                   const beingDragged = drag?.occurrence.occurrenceId === o.occurrenceId;
                   return (
                     <div

@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.1.4",
+    "date": "2027-01-02",
+    "changes": {
+      "en": [
+        "Put a task on hold, with an optional date for it to come back.",
+        "Ticking a repeating item marks that date only, not every repeat.",
+        "Reopening a cancelled item schedules it again instead of marking it done.",
+        "Remove all notifications at once.",
+        "The installed app on computers picks up the icon without a background."
+      ],
+      "ar": [
+        "علّق المهمة، مع تاريخ اختياري لعودتها.",
+        "إنجاز عنصر متكرر يخص ذلك اليوم وحده، لا كل التكرارات.",
+        "إعادة فتح عنصر ملغى تعيده إلى الجدول بدل اعتباره منجزًا.",
+        "احذف كل الإشعارات دفعة واحدة.",
+        "التطبيق المثبَّت على الحاسوب يأخذ الأيقونة بلا خلفية."
+      ]
+    }
+  },
+  {
     "version": "0.1.3",
     "date": "2027-01-02",
     "changes": {

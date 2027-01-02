@@ -6,7 +6,7 @@ import { clampDuration, clampStart, columnAt, initialScrollMinutes, trimMonthGri
 import { getMonthGridDates, parseTimeInput } from './timezone.ts';
 
 function occ(start: number, end: number, status = 'scheduled'): ResolvedOccurrence {
-  return { startMinutes: start, endMinutes: end, item: { status } } as ResolvedOccurrence;
+  return { startMinutes: start, endMinutes: end, status } as ResolvedOccurrence;
 }
 
 test('the arc covers the whole day, midnight to midnight', () => {

@@ -26,7 +26,7 @@ export function getUpcoming(
   for (let daysAway = 0; daysAway <= horizonDays; daysAway++) {
     for (const occurrence of getOccurrencesForDate(items, addDays(today, daysAway), false)) {
       const { item, date, startTime, startMinutes, endMinutes } = occurrence;
-      if (item.status !== 'scheduled' || seen.has(item.id)) continue;
+      if (occurrence.status !== 'scheduled' || seen.has(item.id)) continue;
       const startMs = startTime ? zonedDateTimeToUtcMs(date, startTime, timezone) : null;
       const endMs =
         startMs === null ? null : startMs + (endMinutes! - startMinutes!) * MINUTE_MS;

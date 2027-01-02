@@ -41,7 +41,7 @@ export interface MomentStatus {
 
 export function describeMoment(occurrences: ResolvedOccurrence[], minutes: number): MomentStatus {
   const active = occurrences.filter(
-    (o) => o.item.status === 'scheduled' && o.startMinutes !== null && o.endMinutes !== null
+    (o) => o.status === 'scheduled' && o.startMinutes !== null && o.endMinutes !== null
   );
   const busyWith = active.filter((o) => o.startMinutes! <= minutes && minutes < o.endMinutes!);
   if (busyWith.length > 0) {

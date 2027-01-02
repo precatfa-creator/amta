@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 import type { AppSettings, Profile, ScheduleItem, SyncOperation } from '../src/types.ts';
 import { generateIcsCalendar } from '../src/lib/ics.ts';
+import { toggleDone } from '../src/lib/schedule.ts';
+import { getZonedNow } from '../src/lib/timezone.ts';
 import { HOSTED } from './database.ts';
 import { gzipJson } from './gzipJson.ts';
 import { SECURITY_HEADERS } from './securityHeaders.ts';
@@ -131,7 +133,7 @@ function sanitizeTaxonomy(value: unknown, fallback: string): string {
 
 function sanitizeItem(raw: Partial<ScheduleItem>, existingId?: string): ScheduleItem {
   const now = new Date().toISOString();
-  const allowedStatus = new Set(['scheduled', 'completed', 'cancelled']);
+  const allowedStatus = new Set(['scheduled', 'paused', 'completed', 'cancelled']);
   const allowedFreq = new Set(['none', 'daily', 'weekly', 'monthly']);
 
   const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 240) : '';
@@ -199,6 +201,15 @@ function sanitizeItem(raw: Partial<ScheduleItem>, existingId?: string): Schedule
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now,
     completedAt: status === 'completed' ? raw.completedAt || now : null,
+    resumeDate:
+      status === 'paused' && typeof raw.resumeDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.resumeDate)
+        ? raw.resumeDate
+        : null,
+    completedDates: Array.isArray(raw.completedDates)
+      ? Array.from(new Set(raw.completedDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))))
+          .sort()
+          .slice(-400)
+      : [],
     deleted: Boolean(raw.deleted),
     deletedAt: raw.deleted ? raw.deletedAt || now : null,
   };
@@ -406,10 +417,21 @@ export function createApp(): express.Express {
       return;
     }
     try {
+      let changes = req.body || {};
+      // The notification's Done button sends only the status. On a repeating item that means one date.
+      if (
+        changes.status === 'completed' &&
+        Object.keys(changes).length === 1 &&
+        existing.status === 'scheduled' &&
+        existing.recurrence.frequency !== 'none'
+      ) {
+        const today = getZonedNow(store.getAll().settings.timezone).date;
+        changes = toggleDone(existing, today, new Date().toISOString());
+      }
       const merged = sanitizeItem(
         {
           ...existing,
-          ...(req.body || {}),
+          ...changes,
           id: existing.id,
           createdAt: existing.createdAt,
           updatedAt: new Date().toISOString(),
@@ -649,6 +671,21 @@ export function createApp(): express.Express {
     store.save();
     broadcastSSE({
       type: 'notification:read-all',
+      payload: { unreadCount: 0 },
+      timestamp: new Date().toISOString(),
+    });
+    res.json({ ok: true, unreadCount: 0 });
+  });
+
+  api.post('/notifications/dismiss-all', (_req, res) => {
+    for (const n of store.getAll().notifications) {
+      n.dismissed = true;
+      n.read = true;
+      n.snoozedUntil = null;
+    }
+    store.save();
+    broadcastSSE({
+      type: 'notification:cleared',
       payload: { unreadCount: 0 },
       timestamp: new Date().toISOString(),
     });

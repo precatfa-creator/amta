@@ -34,7 +34,7 @@ export interface CustomTaxonomyOptions {
   priorities?: string[];
 }
 
-export type ItemStatus = 'scheduled' | 'completed' | 'cancelled';
+export type ItemStatus = 'scheduled' | 'paused' | 'completed' | 'cancelled';
 
 export type RecurrenceFrequency = 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -69,6 +69,10 @@ export interface ScheduleItem {
   updatedAt: string;
   createdAt: string;
   completedAt?: string | null;
+  /** Paused items come back on this date; without one they wait to be resumed */
+  resumeDate?: string | null;
+  /** Repeating items: the dates already done. The series itself stays scheduled */
+  completedDates?: string[];
   /** True when the item was edited locally while offline and awaiting server sync */
   pendingSync?: boolean;
   /** Deleted marker for tombstone sync */
@@ -81,6 +85,8 @@ export interface ResolvedOccurrence {
   occurrenceId: string;
   item: ScheduleItem;
   date: string; // YYYY-MM-DD
+  /** Status on this date, which for a repeating item can differ from the item's */
+  status: ItemStatus;
   startTime: string | null; // HH:mm
   startMinutes: number | null; // minutes from midnight 0..1439
   endMinutes: number | null;
@@ -255,6 +261,7 @@ export interface SSEEvent {
     | 'notification:created'
     | 'notification:updated'
     | 'notification:read-all'
+    | 'notification:cleared'
     | 'badge:update'
     | 'devices:updated'
     | 'sync:ping'

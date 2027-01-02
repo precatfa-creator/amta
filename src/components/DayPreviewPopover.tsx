@@ -21,7 +21,7 @@ export interface DayPreviewContentProps {
   todayStr: string;
   onAddForDate: (dateStr: string) => void;
   onEditItem: (item: ScheduleItem) => void;
-  onToggleComplete: (item: ScheduleItem) => void;
+  onToggleComplete: (item: ScheduleItem, date?: string) => void;
   onClose?: () => void;
   isSheet?: boolean;
 }
@@ -127,7 +127,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
           <ul className="space-y-1">
             {occurrences.map((occ, idx) => {
               const cat = getCategoryStyle(occ.item.category);
-              const done = occ.item.status === 'completed';
+              const done = occ.status === 'completed';
               const delayMs = Math.min(idx * 28, 220);
               return (
                 <li
@@ -141,7 +141,7 @@ const DayPreviewBody: React.FC<DayPreviewContentProps> = ({
                     done={done}
                     urgent={occ.hasConflict}
                     label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
-                    onClick={() => onToggleComplete(occ.item)}
+                    onClick={() => onToggleComplete(occ.item, occ.date)}
                   />
 
                   <button

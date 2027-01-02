@@ -314,6 +314,8 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         createdAt: editingItem?.createdAt || nowIso,
         updatedAt: nowIso,
         completedAt: editingItem?.completedAt || null,
+        resumeDate: editingItem?.resumeDate ?? null,
+        completedDates: editingItem?.completedDates ?? [],
       };
       await onSave(item, isEdit);
       if (keepOpenRef.current && !isEdit) {

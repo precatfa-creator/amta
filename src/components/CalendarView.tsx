@@ -31,7 +31,7 @@ interface CalendarViewProps {
   onChangeAnchorDate: (date: string) => void;
   onOpenQuickAdd: (prefillDate?: string, prefillTime?: string) => void;
   onEditItem: (item: ScheduleItem) => void;
-  onToggleComplete: (item: ScheduleItem) => void;
+  onToggleComplete: (item: ScheduleItem, date?: string) => void;
   onReschedule: (
     itemId: string,
     newDate: string,
@@ -297,7 +297,7 @@ const OccurrenceDots: React.FC<{ occurrences: ResolvedOccurrence[] }> = ({ occur
         key={o.occurrenceId}
         className={`h-1.5 w-1.5 rounded-full ${
           o.hasConflict ? 'bg-coral' : getCategoryStyle(o.item.category).dot
-        } ${o.item.status === 'completed' ? 'opacity-40' : ''}`}
+        } ${o.status === 'completed' ? 'opacity-40' : ''}`}
       />
     ))}
   </span>
@@ -373,7 +373,7 @@ interface MonthViewProps {
   onOpenDay: (date: string) => void;
   onOpenQuickAdd: (date: string) => void;
   onEditItem: (item: ScheduleItem) => void;
-  onToggleComplete: (item: ScheduleItem) => void;
+  onToggleComplete: (item: ScheduleItem, date?: string) => void;
   onDropOnDate: (itemId: string, date: string) => void;
 }
 
@@ -532,7 +532,7 @@ const MonthView: React.FC<MonthViewProps> = ({
                         }}
                         className={`block w-full truncate rounded-md px-1.5 py-0.5 text-start text-xs font-medium ${cat.softBg} ${cat.text} ${
                           o.hasConflict ? 'ring-1 ring-coral ring-inset' : ''
-                        } ${o.item.status === 'completed' ? 'line-through opacity-50' : ''}`}
+                        } ${o.status === 'completed' ? 'line-through opacity-50' : ''}`}
                       >
                         <span dir="auto" className="inline-block max-w-full truncate align-bottom">
                           {o.item.title}
@@ -588,7 +588,7 @@ interface DayListProps {
   todayStr: string;
   onOpenQuickAdd: (date: string) => void;
   onEditItem: (item: ScheduleItem) => void;
-  onToggleComplete: (item: ScheduleItem) => void;
+  onToggleComplete: (item: ScheduleItem, date?: string) => void;
 }
 
 const AgendaView: React.FC<DayListProps & { items: ScheduleItem[]; startDate: string }> = ({
@@ -651,7 +651,7 @@ const DaySection: React.FC<DayListProps & { date: string; occurrences: ResolvedO
           <li className="px-4 py-5 text-sm text-ink-muted">{t.calendar.noEvents}</li>
         )}
         {occurrences.map((o) => {
-          const done = o.item.status === 'completed';
+          const done = o.status === 'completed';
           const details = [
             getTypeLabel(o.item.type, lang),
             o.startTime ? formatDuration(o.item.durationMinutes, lang) : '',
@@ -664,7 +664,7 @@ const DaySection: React.FC<DayListProps & { date: string; occurrences: ResolvedO
                 done={done}
                 urgent={o.hasConflict}
                 label={`${done ? t.actions.reopen : t.actions.done} "${o.item.title}"`}
-                onClick={() => onToggleComplete(o.item)}
+                onClick={() => onToggleComplete(o.item, o.date)}
               />
               <button type="button" onClick={() => onEditItem(o.item)} className="flex min-w-0 flex-1 items-start gap-3 text-start">
                 <span className="min-w-0 flex-1">
