@@ -5,8 +5,33 @@ import {
   applyPrivacyRedaction,
   buildPushTopic,
   getNotificationUrgency,
+  resolveAbsoluteNotificationUrl,
   sanitizeNotificationUrl,
 } from './validation.ts';
+
+/** Apple cancels a subscription after a few pushes that show no banner, so never hold one back there. */
+function isApplePushEndpoint(endpoint: string): boolean {
+  try {
+    return /(^|\.)push\.apple\.com$/i.test(new URL(endpoint).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Keep encrypted Web Push payloads safely below the 4096-byte RFC 8291 limit (FCM/APNs). */
+const MAX_PUSH_PAYLOAD_BYTES = 3800;
+
+function trimToUtf8Bytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return '';
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
+  const chars = Array.from(text);
+  let out = '';
+  for (const ch of chars) {
+    if (Buffer.byteLength(out + ch + '…', 'utf8') > maxBytes) break;
+    out += ch;
+  }
+  return `${out}…`;
+}
 
 export interface DeliveryContext {
   settings: AppSettings;
@@ -82,14 +107,26 @@ export class WebPushAdapter implements NotificationChannelAdapter {
     const url = sanitizeNotificationUrl(
       notification.url || (notification.itemId ? `/?item=${encodeURIComponent(notification.itemId)}` : '/')
     );
+    const publicOrigin =
+      process.env.APP_URL?.trim() ||
+      process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+      '';
+    const navigateUrl = resolveAbsoluteNotificationUrl(url, publicOrigin);
+    const iconUrl = resolveAbsoluteNotificationUrl('/pwa-192x192.png', publicOrigin);
 
     const hideSensitive = Boolean(context.settings.notifications.hideSensitivePreviews);
     const display = applyPrivacyRedaction(notification.title, notification.body, lang, hideSensitive);
     const tag = notification.topic || buildPushTopic(notification.kind, notification.itemId, notification.id);
     const urgency = getNotificationUrgency(notification.priority, notification.kind);
     const ttl = Math.max(60, Math.min(60 * 60 * 24 * 7, notification.ttlSeconds || 60 * 60 * 24));
-    const useDeclarative = Boolean(context.settings.notifications.useDeclarativeWebPush);
-    const suppressIfActive = Boolean(context.settings.notifications.suppressPushWhenActive);
+    // Safari rejects a declarative message with relative URLs, so without a public address send a plain one.
+    const useDeclarative =
+      Boolean(context.settings.notifications.useDeclarativeWebPush) && /^https?:/.test(navigateUrl);
+    const suppressIfActive =
+      Boolean(context.settings.notifications.suppressPushWhenActive) && !isApplePushEndpoint(sub.endpoint);
+    const vibrate =
+      urgency === 'high' ? [200, 100, 200] : urgency === 'normal' ? [120, 60, 120] : [80];
+    const badgeCount = Math.max(0, Math.floor(context.unreadCount || 0));
 
     const actions = [
       { action: 'open', title: lang === 'ar' ? 'فتح' : 'Open' },
@@ -99,49 +136,72 @@ export class WebPushAdapter implements NotificationChannelAdapter {
         : []),
     ];
 
-    const standardBody = {
-      notificationId: notification.id,
-      itemId: notification.itemId || null,
-      kind: notification.kind,
-      priority: notification.priority || 'normal',
-      title: display.title,
-      body: display.body,
-      lang,
-      dir,
-      tag,
-      badgeCount: context.unreadCount,
-      url,
-      suppressIfActive,
-      timestamp: Date.now(),
-      actions,
+    const buildPayloadString = (bodyText: string): string => {
+      const standardBody = {
+        notificationId: notification.id,
+        itemId: notification.itemId || null,
+        kind: notification.kind,
+        priority: notification.priority || 'normal',
+        title: display.title,
+        body: bodyText,
+        lang,
+        dir,
+        tag,
+        badgeCount,
+        url,
+        suppressIfActive,
+        vibrate,
+        timestamp: Date.now(),
+        actions,
+      };
+
+      const payloadObj = useDeclarative
+        ? {
+            web_push: 8030,
+            // push-sw.js shows its own version with buttons. If it fails, the browser shows this one.
+            mutable: true,
+            // WebKit's blog puts app_badge inside `notification`, its current source reads it here.
+            app_badge: String(badgeCount),
+            notification: {
+              title: display.title,
+              body: bodyText,
+              lang,
+              dir,
+              navigate: navigateUrl,
+              silent: false,
+              app_badge: String(badgeCount),
+              icon: iconUrl,
+              tag,
+              renotify: true,
+              requireInteraction: notification.priority === 'high',
+              vibrate,
+              // No `actions` here: the spec requires a link on each, and Snooze and Done have none.
+              // push-sw.js may receive only this notification, so `data` holds everything it needs.
+              data: {
+                notificationId: notification.id,
+                itemId: notification.itemId || null,
+                url,
+                badgeCount,
+                suppressIfActive,
+                kind: notification.kind,
+                priority: notification.priority || 'normal',
+              },
+            },
+            ...standardBody,
+          }
+        : standardBody;
+
+      return JSON.stringify(payloadObj);
     };
 
-    const payloadObj = useDeclarative
-      ? {
-          web_push: 8030,
-          notification: {
-            title: display.title,
-            body: display.body,
-            lang,
-            dir,
-            navigate: url,
-            icon: '/pwa-192x192.png',
-            badge: '/notification-badge-96x96.png',
-            tag,
-            renotify: true,
-            requireInteraction: notification.priority === 'high',
-            actions,
-            data: {
-              notificationId: notification.id,
-              itemId: notification.itemId || null,
-              url,
-              badgeCount: context.unreadCount,
-              suppressIfActive,
-            },
-          },
-          ...standardBody,
-        }
-      : standardBody;
+    let serializedPayload = buildPayloadString(display.body);
+    if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_PUSH_PAYLOAD_BYTES) {
+      const overflow = Buffer.byteLength(serializedPayload, 'utf8') - MAX_PUSH_PAYLOAD_BYTES;
+      // A declarative message carries the body twice, so each byte cut saves two.
+      const cut = Math.ceil(overflow / (useDeclarative ? 2 : 1));
+      const bodyBytes = Math.max(40, Buffer.byteLength(display.body, 'utf8') - cut);
+      serializedPayload = buildPayloadString(trimToUtf8Bytes(display.body, bodyBytes));
+    }
 
     try {
       const response = await this.webpush.sendNotification(
@@ -150,7 +210,7 @@ export class WebPushAdapter implements NotificationChannelAdapter {
           keys: sub.keys,
           expirationTime: sub.expirationTime ?? undefined,
         },
-        JSON.stringify(payloadObj),
+        serializedPayload,
         {
           TTL: ttl,
           urgency,

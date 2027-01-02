@@ -98,6 +98,32 @@ export function sanitizeNotificationUrl(input: unknown): string {
 }
 
 /**
+ * Resolves a sanitized same-origin relative path to an absolute HTTPS/HTTP URL
+ * for Declarative Web Push `navigate` fields when a public base URL is configured.
+ * Falls back cleanly to the relative path when no valid origin is available.
+ */
+export function resolveAbsoluteNotificationUrl(
+  relativePath: string,
+  baseUrl?: string
+): string {
+  const safePath = sanitizeNotificationUrl(relativePath);
+  const rawBase = baseUrl?.trim();
+  if (!rawBase) return safePath;
+  const withScheme = /^https?:\/\//i.test(rawBase) ? rawBase : `https://${rawBase}`;
+  try {
+    const parsedBase = new URL(withScheme);
+    if (parsedBase.protocol !== 'https:' && parsedBase.protocol !== 'http:') {
+      return safePath;
+    }
+    const resolved = new URL(safePath, parsedBase.origin);
+    if (resolved.origin !== parsedBase.origin) return safePath;
+    return resolved.toString();
+  } catch {
+    return safePath;
+  }
+}
+
+/**
  * Exponential backoff delay for failed notification delivery jobs.
  * attempt=1 -> ~30s, attempt=2 -> ~2m, attempt=3 -> ~10m, attempt=4 -> ~30m (capped)
  */

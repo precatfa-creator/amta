@@ -6,19 +6,21 @@ import subprocess
 RATE = 44100
 # Each note: start in seconds, pitch in Hz, loudness, seconds until it has faded out.
 SOUNDS = {
-    # Three soft rising bells.
-    "amta-reminder": [(0.00, 587.33, 0.8, 1.1), (0.16, 739.99, 0.8, 1.1), (0.32, 880.00, 1.0, 1.6)],
-    # The same bells, higher and played twice.
+    # "Am-ta": a short low tap, then a long high one.
+    "amta-reminder": [(0.00, 659.25, 0.7, 0.6), (0.15, 987.77, 1.0, 1.3)],
+    # Three quick climbing taps, played twice, the second time higher.
     "amta-urgent": [
-        (start + repeat, pitch, 1.0, 0.7)
-        for repeat in (0.0, 0.62)
-        for start, pitch in ((0.0, 880.00), (0.12, 1108.73), (0.24, 1318.51))
+        (start + repeat, pitch * lift, loudness, 0.55)
+        for repeat, lift in ((0.0, 1.0), (0.55, 1.1225))
+        for start, pitch, loudness in ((0.0, 783.99, 0.8), (0.1, 987.77, 0.9), (0.2, 1174.66, 1.0))
     ],
-    # Two low, slow bells.
-    "amta-summary": [(0.00, 440.00, 0.8, 1.6), (0.34, 293.66, 0.9, 2.0)],
+    # Four soft taps that settle downwards.
+    "amta-summary": [
+        (0.00, 987.77, 0.6, 1.0), (0.18, 783.99, 0.7, 1.1), (0.36, 659.25, 0.8, 1.3), (0.60, 493.88, 0.9, 1.8),
+    ],
 }
-# Overtones of a small bell: pitch ratio, loudness, how much faster it fades.
-PARTIALS = [(1.0, 1.0, 1.0), (2.0, 0.35, 1.8), (3.01, 0.14, 2.8), (5.4, 0.05, 5.0)]
+# Overtones of a wooden marimba bar: pitch ratio, loudness, how much faster it fades.
+PARTIALS = [(1.0, 1.0, 1.0), (2.0, 0.12, 1.5), (3.93, 0.28, 4.0), (9.2, 0.06, 9.0)]
 
 
 def render(notes):

@@ -8,6 +8,7 @@ import {
   isInsideQuietHours,
   isValidPushKey,
   parseDeviceInfo,
+  resolveAbsoluteNotificationUrl,
   sanitizeNotificationUrl,
   validatePushEndpoint,
 } from './validation.ts';
@@ -114,4 +115,23 @@ test('buildPushTopic returns RFC 8030 safe topics <= 32 chars and urgency matche
   assert.equal(getNotificationUrgency('normal', 'conflict'), 'high');
   assert.equal(getNotificationUrgency('normal', 'morning_summary'), 'low');
   assert.equal(getNotificationUrgency('normal', 'reminder'), 'high');
+});
+
+test('resolveAbsoluteNotificationUrl builds safe absolute URLs for Declarative Web Push', () => {
+  assert.equal(
+    resolveAbsoluteNotificationUrl('/?item=seed-2', 'https://amta.example.com'),
+    'https://amta.example.com/?item=seed-2'
+  );
+  assert.equal(
+    resolveAbsoluteNotificationUrl('/?view=settings', 'amta.vercel.app'),
+    'https://amta.vercel.app/?view=settings'
+  );
+  assert.equal(
+    resolveAbsoluteNotificationUrl('/?item=seed-2', ''),
+    '/?item=seed-2'
+  );
+  assert.equal(
+    resolveAbsoluteNotificationUrl('https://evil.com/phish', 'https://amta.example.com'),
+    'https://amta.example.com/'
+  );
 });

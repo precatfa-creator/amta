@@ -34,6 +34,8 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
 - Custom Service Worker extension handles:
   - Declarative `web_push: 8030` and traditional Web Push payloads with `dir`, `lang`, `tag`/`renotify`, `requireInteraction`, and action buttons.
   - **Duplicate suppression**: When `suppressPushWhenActive` is enabled and a focused visible client exists, updates the in-app Notification Center live without popping a duplicate OS banner.
+  - **Apple devices are never held back**: Safari can cancel a subscription after a few pushes that show no banner, so the server turns suppression off for `*.push.apple.com`.
+  - **Mutable declarative pushes**: The browser passes them as `event.notification` with no `event.data`. The worker reads the details from its `data`. If the worker fails, the browser shows the notification by itself.
   - **`notificationclick`**: Validates same-origin paths, handles `snooze-15` and `done` (opening the app safely if HTTP `401` locked), and sends best-effort open/acknowledged pings (`/api/notifications/:id/ack`).
   - **`pushsubscriptionchange`**: Automatically renews and reconciles rotated subscriptions via `/api/push/reconcile`.
   - **While the app is open**: When the system banner is held back, the app shows its own card with the full details and plays a chime (`public/sounds`, made by `scripts/make-sounds.py`). While the app is closed, the system picks the sound, and a website cannot change it.
@@ -47,6 +49,7 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
 2. **Environment Variables** (see `.env.example`):
    - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`: Optional in dev (auto-generated into server-only `data/vapid.json`). **Recommended for production**: generate once via `npx web-push generate-vapid-keys` and store as server environment secrets so keys persist across ephemeral containers.
    - `VAPID_SUBJECT`: Contact URI (`mailto:you@domain.com` or `https://your-domain.com`).
+   - `APP_URL`: The public address people open and install Amta from. Declarative Web Push needs full URLs, so without it (or Vercel's production address) plain pushes are sent instead.
    - `AMTA_PASSCODE`: Optional server-managed passcode protecting all `/api/*` routes.
    - `AMTA_DATA_DIR`: Optional persistent volume path for `amta-store.json` and `vapid.json`.
    - `APP_VERSION`: Optional release tag surfaced in `/api/health` and diagnostics.

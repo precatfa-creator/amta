@@ -171,7 +171,8 @@ export async function sendTestNotification(): Promise<{
   const notif: NotificationItem = {
     id: `notif-${crypto.randomUUID()}`,
     kind: 'system',
-    priority: 'normal',
+    // High urgency wakes sleeping/locked mobile screens immediately when testing push delivery
+    priority: 'high',
     category: 'system',
     lang: settings.language,
     dir: isAr ? 'rtl' : 'ltr',

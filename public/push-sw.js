@@ -4,6 +4,18 @@
 function sanitizeSameOriginPath(raw) {
   if (typeof raw !== 'string') return '/';
   const trimmed = raw.trim();
+  if (!trimmed) return '/';
+  // Support absolute same-origin URLs from Declarative Web Push `navigate` fields
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (self.location && parsed.origin === self.location.origin) {
+        const rel = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+        return rel.includes('\\') || /[\u0000-\u001f\u007f]/.test(rel) ? '/' : rel.slice(0, 500);
+      }
+    } catch {}
+    return '/';
+  }
   if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/';
   if (trimmed.includes('\\') || /[\u0000-\u001f\u007f]/.test(trimmed)) return '/';
   return trimmed.slice(0, 500);
@@ -43,9 +55,18 @@ async function updateBadgeFrom(response) {
 
 self.addEventListener('push', (event) => {
   let payload = {};
+  // For a mutable declarative push the browser passes a ready notification and leaves `data` empty
+  const proposed = !event.data && event.notification ? event.notification : null;
   try {
     if (event.data) {
       payload = event.data.json();
+    } else if (proposed) {
+      const { title, body, dir, lang, tag, data } = proposed;
+      // The browser shows the notification itself if we hold it back, so the app must not show a card too
+      payload = Object.assign({}, data, {
+        suppressIfActive: false,
+        notification: { title, body, dir, lang, tag, data },
+      });
     }
   } catch (err) {
     const text = event.data ? event.data.text() : '';
@@ -61,28 +82,45 @@ self.addEventListener('push', (event) => {
   const dir = notif.dir || payload.dir || 'auto';
   const lang = notif.lang || payload.lang || 'en';
   const targetUrl = sanitizeSameOriginPath(
-    notif.navigate || (notif.data && notif.data.url) || payload.url || '/'
+    // `navigate` comes last: it holds the public address, and the app may be installed from another one
+    (notif.data && notif.data.url) || payload.url || notif.navigate || '/'
   );
-  const suppressIfActive = Boolean(
-    payload.suppressIfActive || (notif.data && notif.data.suppressIfActive)
-  );
+  const suppressIfActive =
+    !proposed && Boolean(payload.suppressIfActive || (notif.data && notif.data.suppressIfActive));
   const notificationId =
     payload.notificationId || (notif.data && notif.data.notificationId) || null;
   const itemId = payload.itemId || (notif.data && notif.data.itemId) || null;
+
+  const parsedAppBadge =
+    typeof notif.app_badge === 'number'
+      ? notif.app_badge
+      : typeof notif.app_badge === 'string' && /^\d+$/.test(notif.app_badge)
+        ? Number(notif.app_badge)
+        : undefined;
 
   const badgeCount =
     typeof payload.badgeCount === 'number'
       ? payload.badgeCount
       : notif.data && typeof notif.data.badgeCount === 'number'
         ? notif.data.badgeCount
-        : undefined;
+        : parsedAppBadge;
+
+  const vibrate = Array.isArray(notif.vibrate)
+    ? notif.vibrate
+    : Array.isArray(payload.vibrate)
+      ? payload.vibrate
+      : payload.priority === 'high' || payload.kind === 'reminder'
+        ? [200, 100, 200]
+        : [100];
 
   const options = {
     body: notif.body || payload.body || '',
-    icon: notif.icon || '/pwa-192x192.png',
-    badge: notif.badge || '/notification-badge-96x96.png',
+    icon: '/pwa-192x192.png',
+    badge: '/notification-badge-96x96.png',
     dir,
     lang,
+    silent: false,
+    vibrate,
     tag: notif.tag || payload.tag || ('amta-' + Date.now()),
     renotify: Boolean(notif.renotify !== false),
     requireInteraction: Boolean(notif.requireInteraction || payload.priority === 'high'),
@@ -185,13 +223,15 @@ self.addEventListener('notificationclick', (event) => {
     }
 
     // Best-effort acknowledgement ping for click/open tracking (never leaks secrets)
-    if (data.notificationId) {
-      fetch(`/api/notifications/${encodeURIComponent(data.notificationId)}/ack`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event: 'opened' }),
-      }).then(updateBadgeFrom).catch(() => {});
-    }
+    const ackPromise = data.notificationId
+      ? fetch(`/api/notifications/${encodeURIComponent(data.notificationId)}/ack`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'opened' }),
+        })
+          .then(updateBadgeFrom)
+          .catch(() => {})
+      : Promise.resolve();
 
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clients) {
@@ -203,12 +243,15 @@ self.addEventListener('notificationclick', (event) => {
           notificationId: data.notificationId || null,
           url: targetUrl,
         });
+        await ackPromise;
         return;
       }
     }
     if (self.clients.openWindow) {
-      return self.clients.openWindow(targetUrl);
+      await Promise.allSettled([self.clients.openWindow(targetUrl), ackPromise]);
+      return;
     }
+    await ackPromise;
   };
 
   event.waitUntil(handleAction().catch((err) => reportSwError(err, 'sw:notificationclick')));
@@ -218,13 +261,25 @@ self.addEventListener('notificationclick', (event) => {
 self.addEventListener('pushsubscriptionchange', (event) => {
   const renew = async () => {
     try {
-      const options =
+      let options =
         event.oldSubscription && event.oldSubscription.options
           ? event.oldSubscription.options
-          : { userVisibleOnly: true };
+          : null;
+      if (!options || !options.applicationServerKey) {
+        const keyRes = await fetch('/api/push/vapid-key', { credentials: 'same-origin' });
+        if (!keyRes.ok) throw new Error('Could not fetch VAPID key for push renewal');
+        const { publicKey } = await keyRes.json();
+        const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+        const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const keyBytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) keyBytes[i] = raw.charCodeAt(i);
+        options = { userVisibleOnly: true, applicationServerKey: keyBytes };
+      }
       const newSub = await self.registration.pushManager.subscribe(options);
       await fetch('/api/push/reconcile', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscription: newSub.toJSON() }),
       });
