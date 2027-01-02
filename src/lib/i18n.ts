@@ -88,7 +88,7 @@ export const CATEGORY_STYLE: Record<BuiltinItemCategory, CategoryStyleToken> = {
 export const translations = {
   en: {
     brand: 'Amta',
-    tagline: 'Simple. Calm. Organized. Reliable.',
+    tagline: 'A day planner that answers one question: when?',
     nav: {
       today: 'Today',
       calendar: 'Calendar',
@@ -351,7 +351,7 @@ export const translations = {
   },
   ar: {
     brand: 'أمتى',
-    tagline: 'بسيط. هادئ. منظم. موثوق.',
+    tagline: 'مخطِّط يومي يجيب عن سؤال واحد: أمتى؟',
     nav: {
       today: 'اليوم',
       calendar: 'التقويم',

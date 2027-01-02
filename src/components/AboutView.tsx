@@ -11,6 +11,7 @@ import {
   type GitHubStatus,
 } from '../lib/releases';
 import { AmtaLogo } from './AmtaLogo';
+import { ShowMore, usePaged } from './ShowMore';
 
 /** Filled in by vite.config.ts. */
 declare const __AMTA_COMMIT__: string;
@@ -48,6 +49,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ lang }) => {
   const isAr = lang === 'ar';
   const t = translations[lang];
   const [releases, setReleases] = useState(RELEASES);
+  const paged = usePaged(releases, 'releases', 3);
   const [status, setStatus] = useState<GitHubStatus | null>(null);
 
   useEffect(() => {
@@ -103,7 +105,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ lang }) => {
 
       <h2 className="mt-10 text-base font-semibold text-ink">{isAr ? 'ما الجديد' : "What's new"}</h2>
       <ol className="mt-3 divide-y divide-border-hair overflow-hidden rounded-2xl border border-border-hair bg-surface">
-        {releases.map((release) => (
+        {paged.visible.map((release) => (
           <li key={release.version} className="px-4 py-4 sm:px-5">
             <h3 className="flex flex-wrap items-baseline justify-between gap-x-3">
               <bdi className="text-sm font-semibold text-ink tabular-nums">{release.version}</bdi>
@@ -119,13 +121,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ lang }) => {
           </li>
         ))}
       </ol>
+      <ShowMore lang={lang} remaining={paged.remaining} onShowMore={paged.showMore} />
 
       <footer className="mt-10 flex flex-col items-center gap-3 text-sm text-ink-muted">
         {/* The artwork is solid black. */}
         <img src="/catfa-logo.svg" alt="" width={44} height={44} className="dark:invert" />
-        <p dir="ltr" className="flex items-center gap-1.5">
+        <p dir="ltr" className="flex items-baseline gap-1.5 font-sans">
           Built with
-          <Heart role="img" aria-label="Love" className="h-4 w-4 fill-current text-coral" />
+          <Heart role="img" aria-label="Love" className="h-3.5 w-3.5 translate-y-px fill-current text-coral" />
           By Catfa Labs
         </p>
       </footer>

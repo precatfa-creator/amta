@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Language } from '../types';
 
 /** Draws a long list one page at a time. A new `resetKey` starts again from the first page. */
-export function usePaged<T>(list: T[], resetKey: string, pageSize = 50) {
+export function usePaged<T>(list: readonly T[], resetKey: string, pageSize = 50) {
   const [state, setState] = useState({ key: resetKey, count: pageSize });
   const count = state.key === resetKey ? state.count : pageSize;
   return {
