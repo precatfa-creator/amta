@@ -19,6 +19,7 @@ const APP_VIEWS: readonly AppView[] = [
   'trash',
   'settings',
   'profile',
+  'about',
 ];
 
 const VIEWS_WITH_PARAM: readonly AppView[] = ['types', 'categories', 'priorities', 'people', 'help'];

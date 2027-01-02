@@ -1,0 +1,54 @@
+[
+  {
+    "version": "0.1.2",
+    "date": "2027-01-02",
+    "changes": {
+      "en": [
+        "Fixes for notifications that arrive while the app is closed.",
+        "Three new chimes: reminder, important and daily summary.",
+        "Changes made on one device show up on the others within seconds.",
+        "Tapping a notification opens the installed app, not an old browser tab.",
+        "This page, with the version and what is new."
+      ],
+      "ar": [
+        "إصلاحات للإشعارات التي تصل والتطبيق مغلق.",
+        "ثلاث نغمات جديدة: للتذكير وللمهم وللملخص اليومي.",
+        "ما تغيّره على جهاز يظهر على أجهزتك الأخرى خلال ثوانٍ.",
+        "الضغط على الإشعار يفتح التطبيق المثبَّت، لا صفحة قديمة في المتصفح.",
+        "هذه الصفحة، وفيها الإصدار وما الجديد."
+      ]
+    }
+  },
+  {
+    "version": "0.1.1",
+    "date": "2027-01-01",
+    "changes": {
+      "en": [
+        "A card with the details and a chime when a notification arrives while the app is open.",
+        "Reminders reach sleeping phones on time.",
+        "The number on the app icon clears once notifications are read."
+      ],
+      "ar": [
+        "بطاقة بالتفاصيل مع نغمة عند وصول إشعار والتطبيق مفتوح.",
+        "تصل التذكيرات في وقتها إلى الهاتف وهو في وضع السكون.",
+        "يختفي الرقم من أيقونة التطبيق بعد قراءة الإشعارات."
+      ]
+    }
+  },
+  {
+    "version": "0.1.0",
+    "date": "2027-01-01",
+    "changes": {
+      "en": [
+        "First release: appointments, tasks, calendar and reminders in Arabic and English.",
+        "An assistant that understands plain sentences.",
+        "Works offline and installs like an app."
+      ],
+      "ar": [
+        "الإصدار الأول: مواعيد ومهام وتقويم وتذكيرات بالعربية والإنجليزية.",
+        "مساعد يفهم الجمل العادية.",
+        "يعمل دون إنترنت ويُثبَّت كتطبيق."
+      ]
+    }
+  }
+]

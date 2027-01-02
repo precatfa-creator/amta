@@ -1,10 +1,11 @@
 import crypto from 'crypto';
 import type { NotificationItem, NotificationJob, NotificationMetrics } from '../../src/types.ts';
+import { CURRENT_VERSION } from '../../src/lib/releases.ts';
 import { store } from '../store.ts';
 import type { WebPushAdapter } from './adapters.ts';
 import { computeBackoffMs } from './validation.ts';
 
-export const APP_VERSION = process.env.APP_VERSION?.trim() || '0.1.1';
+export const APP_VERSION = process.env.APP_VERSION?.trim() || CURRENT_VERSION;
 const MAX_ATTEMPTS = 4;
 
 export function enqueuePushJobsForNotification(notification: NotificationItem): NotificationJob[] {

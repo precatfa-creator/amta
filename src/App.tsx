@@ -3,6 +3,7 @@ import {
   Bell,
   Calendar,
   CheckSquare,
+  Info,
   Menu,
   BookOpen,
   Flag,
@@ -55,6 +56,7 @@ import {
   closeShownNotifications,
   updateAppBadge,
 } from './lib/pushClient';
+import { useLiveRefresh } from './hooks/useLiveRefresh';
 import { getNotificationSound, playNotificationSound } from './lib/notificationSounds';
 import { getOccurrencesForDate } from './lib/schedule';
 import { LIST_CONFIG, getFacetLabel, isListView, renameFacetValue, sameValue } from './lib/facets';
@@ -100,12 +102,27 @@ const FacetListView = lazy(() =>
 const HelpView = lazy(() =>
   import('./components/HelpView').then((m) => ({ default: m.HelpView }))
 );
+const AboutView = lazy(() =>
+  import('./components/AboutView').then((m) => ({ default: m.AboutView }))
+);
 const ProfileView = lazy(() =>
   import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
 const TrashView = lazy(() =>
   import('./components/TrashView').then((m) => ({ default: m.TrashView }))
 );
+
+interface BootstrapData {
+  items: ScheduleItem[];
+  settings: AppSettings;
+  notifications: NotificationItem[];
+  profile: Profile;
+  devices?: PushDeviceRecord[];
+  vapidPublicKey: string;
+  aiConfigured: boolean;
+  /** Changes with every save on any device. */
+  dataVersion: string;
+}
 
 const SIDEBAR_STORAGE_KEY = 'amta-sidebar-collapsed';
 
@@ -319,6 +336,8 @@ export default function App() {
     if (done.size > 0) void closeShownNotifications((id) => id !== null && done.has(id));
   }, [notifications]);
 
+  const dataVersionRef = useRef<string | null>(null);
+
   // Load initial data (offline-first cache hydration + server bootstrap)
   const loadBootstrap = useCallback(async () => {
     try {
@@ -340,16 +359,9 @@ export default function App() {
         return;
       }
 
-      const data = await apiFetch<{
-        items: ScheduleItem[];
-        settings: AppSettings;
-        notifications: NotificationItem[];
-        profile: Profile;
-        devices?: PushDeviceRecord[];
-        vapidPublicKey: string;
-        aiConfigured: boolean;
-      }>('/api/bootstrap');
+      const data = await apiFetch<BootstrapData>('/api/bootstrap');
 
+      dataVersionRef.current = data.dataVersion;
       setItems(data.items);
       setSettings(data.settings);
       setNotifications(data.notifications);
@@ -438,39 +450,24 @@ export default function App() {
     }
   }, [isOnline, authStatus.authenticated, flushSyncQueue]);
 
-  // Picks up changes made on another device when the app is opened again.
-  useEffect(() => {
-    if (!authStatus.authenticated) return;
-    let lastRefresh = Date.now();
-    const refresh = async () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-      if (Date.now() - lastRefresh < 15_000) return;
-      lastRefresh = Date.now();
-      if ((await getPendingSyncOps()).length > 0) {
-        await flushSyncQueue();
-        return;
-      }
-      try {
-        const data = await apiFetch<{
-          items: ScheduleItem[];
-          settings: AppSettings;
-          notifications: NotificationItem[];
-          profile: Profile;
-        }>('/api/bootstrap');
-        setProfile(data.profile);
-        setItems(data.items);
-        setSettings(data.settings);
-        setNotifications(data.notifications);
-        await saveCachedItems(data.items);
-        await saveCachedSettings(data.settings);
-        await saveCachedNotifications(data.notifications);
-      } catch {
-        // Offline or locked: what is on screen stays.
-      }
-    };
-    document.addEventListener('visibilitychange', refresh);
-    return () => document.removeEventListener('visibilitychange', refresh);
-  }, [authStatus.authenticated, flushSyncQueue]);
+  useLiveRefresh<BootstrapData>({
+    enabled: authStatus.authenticated && !bootLoading,
+    versionRef: dataVersionRef,
+    sendPending: async () => {
+      await flushSyncQueue();
+      return (await getPendingSyncOps()).length === 0;
+    },
+    onData: (data) => {
+      setProfile(data.profile);
+      setItems(data.items);
+      setSettings(data.settings);
+      setNotifications(data.notifications);
+      void saveCachedItems(data.items);
+      void saveCachedSettings(data.settings);
+      void saveCachedNotifications(data.notifications);
+      void saveCachedProfile(data.profile);
+    },
+  });
 
   // Service worker messages & safe update banner
   useEffect(() => {
@@ -478,6 +475,9 @@ export default function App() {
 
     const onMessage = (event: MessageEvent) => {
       if (!event.data) return;
+      if (event.data.type === 'AMTA_IS_INSTALLED_APP') {
+        event.ports[0]?.postMessage(window.matchMedia('(display-mode: browser)').matches === false);
+      }
       if (event.data.type === 'AMTA_TRIGGER_SYNC') {
         void flushSyncQueue();
       }
@@ -1354,6 +1354,7 @@ export default function App() {
       { id: 'trash', label: t.nav.trash, icon: Trash2 },
       { id: 'help', label: t.nav.help, icon: BookOpen },
       ...navItems.filter((item) => item.id === 'settings'),
+      { id: 'about', label: t.nav.about, icon: Info },
     ],
   ];
 
@@ -1606,6 +1607,8 @@ export default function App() {
                 onNavigate={switchView}
               />
             )}
+
+            {view === 'about' && <AboutView lang={lang} />}
 
             {view === 'settings' && (
               <SettingsView

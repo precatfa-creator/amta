@@ -42,6 +42,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [phone, setPhone] = useState(profile.phone);
   const [about, setAbout] = useState(profile.about);
   const [saving, setSaving] = useState(false);
+  const [shown, setShown] = useState(profile);
+  // Changed on another device: take the new text, except in fields being edited here.
+  if (profile !== shown) {
+    setShown(profile);
+    if (name === shown.name) setName(profile.name);
+    if (phone === shown.phone) setPhone(profile.phone);
+    if (about === shown.about) setAbout(profile.about);
+  }
   const isChanged = name !== profile.name || phone !== profile.phone || about !== profile.about;
 
   const save = async (changes: Partial<Profile>) => {

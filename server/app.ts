@@ -349,7 +349,14 @@ export function createApp(): express.Express {
       aiConfigured,
       appVersion: APP_VERSION,
       serverTime: new Date().toISOString(),
+      dataVersion: data.updatedAt,
     });
+  });
+
+  /** A small answer that open apps ask for often, to notice changes made on another device. */
+  api.get('/changes', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ dataVersion: store.getAll().updatedAt });
   });
 
   // Real-time Server-Sent Events stream for instant Notification Center & badge sync

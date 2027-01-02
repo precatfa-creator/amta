@@ -170,6 +170,30 @@ self.addEventListener('push', (event) => {
   event.waitUntil(handlePush().catch((err) => reportSwError(err, 'sw:push')));
 });
 
+/** Asks a window whether it is the installed app. A sleeping one does not answer. */
+function isInstalledApp(client) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 400);
+    channel.port1.onmessage = (event) => {
+      clearTimeout(timer);
+      resolve(event.data === true);
+    };
+    client.postMessage({ type: 'AMTA_IS_INSTALLED_APP' }, [channel.port2]);
+  });
+}
+
+/** The window to bring forward after a tap, or null to open a new one. */
+async function pickWindow(clients) {
+  const installed = await Promise.all(clients.map(isInstalledApp));
+  const app = clients[installed.indexOf(true)];
+  if (app) return app;
+  const visible = clients.find((client) => client.visibilityState === 'visible');
+  if (visible) return visible;
+  // Android opens a new window in the installed app, which beats an old tab in the browser.
+  return /Android/i.test(self.navigator.userAgent) ? null : clients[0] || null;
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const action = event.action || 'open';
@@ -234,18 +258,17 @@ self.addEventListener('notificationclick', (event) => {
       : Promise.resolve();
 
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of clients) {
-      if ('focus' in client) {
-        await client.focus();
-        client.postMessage({
-          type: 'AMTA_NOTIFICATION_OPEN',
-          itemId: data.itemId || null,
-          notificationId: data.notificationId || null,
-          url: targetUrl,
-        });
-        await ackPromise;
-        return;
-      }
+    const client = await pickWindow(clients);
+    if (client) {
+      await client.focus();
+      client.postMessage({
+        type: 'AMTA_NOTIFICATION_OPEN',
+        itemId: data.itemId || null,
+        notificationId: data.notificationId || null,
+        url: targetUrl,
+      });
+      await ackPromise;
+      return;
     }
     if (self.clients.openWindow) {
       await Promise.allSettled([self.clients.openWindow(targetUrl), ackPromise]);

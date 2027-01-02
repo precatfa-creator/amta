@@ -328,5 +328,5 @@ export interface Profile {
   photo: string | null;
 }
 
-export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help' | 'trash' | 'profile';
+export type AppView = 'today' | 'calendar' | 'tasks' | 'assistant' | 'types' | 'categories' | 'priorities' | 'people' | 'settings' | 'help' | 'trash' | 'profile' | 'about';
 export type CalendarViewMode = 'day' | 'week' | 'month' | 'agenda';

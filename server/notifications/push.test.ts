@@ -75,6 +75,44 @@ async function receivePush(event: object, { origin = APP_ORIGIN, focused = false
   return { shown, messages };
 }
 
+/** Taps a notification with the given Amta windows open, and returns the focused or opened one. */
+async function tapNotification(windows: { name: string; installed: boolean; asleep?: boolean }[], userAgent: string) {
+  const handlers: Record<string, (event: object) => void> = {};
+  let result = '';
+  const clients = windows.map(({ name, installed, asleep }) => ({
+    visibilityState: 'hidden',
+    focus: async () => (result = name),
+    postMessage: (message: { type: string }, ports?: MessagePort[]) => {
+      if (message.type === 'AMTA_IS_INSTALLED_APP' && !asleep) ports![0].postMessage(installed);
+    },
+  }));
+  const self = {
+    location: { origin: APP_ORIGIN },
+    navigator: { userAgent },
+    addEventListener: (type: string, handler: (event: object) => void) => (handlers[type] = handler),
+    clients: { matchAll: async () => clients, openWindow: async (url: string) => (result = `new ${url}`) },
+  };
+  // Ports would keep the test running, so they are closed at the end.
+  const channels: MessageChannel[] = [];
+  class TestChannel extends MessageChannel {
+    constructor() {
+      super();
+      channels.push(this);
+    }
+  }
+  const source = readFileSync(new URL('../../public/push-sw.js', import.meta.url), 'utf8');
+  vm.runInNewContext(source, { self, URL, setTimeout, clearTimeout, MessageChannel: TestChannel });
+  let work: Promise<unknown> = Promise.resolve();
+  handlers.notificationclick({
+    action: '',
+    notification: { close() {}, data: { url: '/?item=item-1' } },
+    waitUntil: (p: Promise<unknown>) => (work = p),
+  });
+  await work;
+  for (const { port1 } of channels) port1.close();
+  return result;
+}
+
 const asData = (json: unknown) => ({ data: { json: () => json } });
 
 test('declarative message meets what Safari and the spec accept', async () => {
@@ -131,4 +169,14 @@ test('an open app holds the banner back, except on Apple devices', async () => {
   const apple = await receivePush(asData((await buildPush({ endpoint: APPLE })).json), { focused: true });
   assert.equal(other.shown.length, 0);
   assert.equal(apple.shown.length, 1);
+});
+
+test('a tap opens the installed app before a browser tab', async () => {
+  const tab = { name: 'tab', installed: false };
+  const app = { name: 'app', installed: true };
+  assert.equal(await tapNotification([tab, app], 'Android'), 'app');
+  assert.equal(await tapNotification([tab], 'Android'), 'new /?item=item-1');
+  assert.equal(await tapNotification([tab, { ...app, asleep: true }], 'Android'), 'new /?item=item-1');
+  assert.equal(await tapNotification([tab], 'Windows'), 'tab');
+  assert.equal(await tapNotification([], 'Windows'), 'new /?item=item-1');
 });

@@ -32,9 +32,26 @@ export function getClientDeviceId(): string {
   }
 }
 
-export async function apiFetch<T = unknown>(
+let startedWrites = 0;
+let activeWrites = 0;
+
+/** Lets a background refresh notice that something was being saved at the same time. */
+export const getWriteActivity = () => ({ started: startedWrites, active: activeWrites });
+
+export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
+  if ((options.method ?? 'GET') === 'GET') return send<T>(path, options);
+  startedWrites += 1;
+  activeWrites += 1;
+  try {
+    return await send<T>(path, options);
+  } finally {
+    activeWrites -= 1;
+  }
+}
+
+async function send<T = unknown>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (options.body && !headers.has('Content-Type')) {

@@ -37,10 +37,12 @@ Backward-compatible migration automatically upgrades existing `data/amta-store.j
   - **Apple devices are never held back**: Safari can cancel a subscription after a few pushes that show no banner, so the server turns suppression off for `*.push.apple.com`.
   - **Mutable declarative pushes**: The browser passes them as `event.notification` with no `event.data`. The worker reads the details from its `data`. If the worker fails, the browser shows the notification by itself.
   - **`notificationclick`**: Validates same-origin paths, handles `snooze-15` and `done` (opening the app safely if HTTP `401` locked), and sends best-effort open/acknowledged pings (`/api/notifications/:id/ack`).
+  - **Which window a tap opens**: The installed app if it answers, then a visible window. Android otherwise opens a new window, which lands in the installed app.
   - **`pushsubscriptionchange`**: Automatically renews and reconciles rotated subscriptions via `/api/push/reconcile`.
   - **While the app is open**: When the system banner is held back, the app shows its own card with the full details and plays a chime (`public/sounds`, made by `scripts/make-sounds.py`). While the app is closed, the system picks the sound, and a website cannot change it.
   - **Icon badge**: Reading, snoozing or removing a notification in the app also takes it off the system's list. Android's icon badge counts that list, because Chrome on Android has no Badging API.
   - **Urgency**: Reminders are sent as `high`, so a phone in deep sleep does not hold them back.
+  - **Changes from other devices** (`src/hooks/useLiveRefresh.ts`): While on screen, the app asks `/api/changes` for the data version every 20 seconds and on focus, and downloads the data only when it changed. This works on Vercel, which has no live events.
   - **SW Error Reporting**: Forwards unhandled SW errors via `postMessage` (`AMTA_SW_ERROR`) so the app logs them to `/api/telemetry/sw-error`.
 
 ## 2. Deployment, HTTPS & VAPID Setup

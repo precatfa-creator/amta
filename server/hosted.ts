@@ -8,8 +8,8 @@ import { withStore } from './store.ts';
 
 const MAX_TRIES = 10;
 const MAX_LOGIN_BYTES = 10_000;
-/** These only read the schedule, and wait on Gemini for seconds, so they must not block others. */
-const AI_PATHS = new Set(['/api/assistant', '/api/parse']);
+/** These change nothing, so they need no saving. The first two wait on Gemini for seconds and must not block others. */
+const READ_ONLY_PATHS = new Set(['/api/assistant', '/api/parse', '/api/changes']);
 
 const app = createApp();
 
@@ -162,7 +162,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     return sendJson(res, 404, { error: 'Not found' });
   }
 
-  if (AI_PATHS.has(path)) {
+  if (READ_ONLY_PATHS.has(path)) {
     withStore(store, () => app(req as never, res as never));
     return;
   }
