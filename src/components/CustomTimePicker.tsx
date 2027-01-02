@@ -15,6 +15,10 @@ interface CustomTimePickerProps {
   ariaLabel: string;
   /** Offer a "No time" button. */
   clearable?: boolean;
+  /** Shown while no time is set. */
+  placeholder?: string;
+  /** HH:mm where the wheels start while no time is set. The next full hour otherwise. */
+  restAt?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -25,7 +29,7 @@ const GAP = 6;
 const MARGIN = 12;
 const NOON = 12 * 60;
 const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => ({ value: h, label: String(h) }));
-const MINUTE_STEP = 5;
+const MINUTES = Array.from({ length: 60 }, (_, m) => ({ value: m, label: String(m).padStart(2, '0') }));
 
 /** With no time set yet, 7–11 most likely means morning and the rest afternoon. */
 const isLikelyPm = (hour: number) => hour > 0 && (hour < 7 || hour === 12);
@@ -40,6 +44,8 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
   lang,
   ariaLabel,
   clearable = false,
+  placeholder,
+  restAt,
   disabled = false,
   className = '',
 }) => {
@@ -55,8 +61,6 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
   /** Chosen in the open picker, in minutes; null until something is changed. */
   const [picked, setPicked] = useState<number | null>(null);
   const [resting, setResting] = useState(nextFullHour);
-  /** A typed minute that is not on the wheel, such as 07, is added to it. */
-  const [oddMinute, setOddMinute] = useState<number | null>(null);
 
   const total = picked ?? (value ? timeToMinutes(value) : resting);
   const hour = Math.floor(total / 60) % 12 || 12;
@@ -67,11 +71,6 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
     parseTimeInput(text, value || picked !== null ? isPm : isLikelyPm(Number.parseInt(text, 10)));
   const invalid = draft !== null && draft.trim() !== '' && parseDraft(draft) === null;
 
-  const minutes = useMemo(() => {
-    const list = Array.from({ length: 60 / MINUTE_STEP }, (_, i) => i * MINUTE_STEP);
-    if (oddMinute !== null) list.push(oddMinute);
-    return list.sort((a, b) => a - b).map((m) => ({ value: m, label: String(m).padStart(2, '0') }));
-  }, [oddMinute]);
   const halves = useMemo(
     () => [
       { value: 0, label: isAr ? 'ص' : 'AM' },
@@ -80,16 +79,10 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
     [isAr]
   );
 
-  const noteOddMinute = (min: number) => {
-    if (min % MINUTE_STEP !== 0) setOddMinute(min);
-  };
-
   const openPicker = () => {
     setPicked(null);
     setDraft(null);
-    setOddMinute(null);
-    setResting(nextFullHour());
-    if (value) noteOddMinute(timeToMinutes(value) % 60);
+    setResting(restAt ? timeToMinutes(restAt) : nextFullHour());
     setOpen(true);
   };
 
@@ -120,9 +113,7 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
     setDraft(text);
     const parsed = parseDraft(text);
     if (!parsed) return;
-    const next = timeToMinutes(parsed);
-    noteOddMinute(next % 60);
-    setPicked(next);
+    setPicked(timeToMinutes(parsed));
   };
 
   const place = useCallback(() => {
@@ -205,8 +196,7 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
             :
           </span>
           <TimeWheel
-            key={oddMinute}
-            options={minutes}
+            options={MINUTES}
             value={minute}
             onPick={(m) => turn(hour, m, isPm)}
             ariaLabel={isAr ? 'الدقيقة' : 'Minute'}
@@ -268,7 +258,7 @@ export const CustomTimePicker: React.FC<CustomTimePickerProps> = ({
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           <Clock className="h-4 w-4 shrink-0 text-sage" aria-hidden="true" />
           <span className={`truncate tabular-nums ${value ? 'font-medium' : 'text-ink-muted'}`}>
-            {value ? formatTimeDisplay(value, lang) : isAr ? 'اختر الوقت' : 'Set time'}
+            {value ? formatTimeDisplay(value, lang) : (placeholder ?? (isAr ? 'اختر الوقت' : 'Set time'))}
           </span>
         </span>
         <ChevronDown

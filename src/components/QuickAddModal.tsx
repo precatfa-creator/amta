@@ -4,9 +4,7 @@ import {
   Bell,
   ChevronDown,
   ChevronUp,
-  Clock,
   MapPin,
-  Plus,
   Repeat,
   Trash2,
   User,
@@ -42,6 +40,7 @@ import { apiFetch } from '../lib/api';
 import { CustomSelect } from './CustomSelect';
 import { CustomDatePicker } from './CustomDatePicker';
 import { CustomTimePicker } from './CustomTimePicker';
+import { DEFAULT_START, formatReminderTime, getReminderOffset } from '../lib/reminders';
 import { CustomCheckbox } from './CustomCheck';
 import { SearchableSelect } from './SearchableSelect';
 
@@ -109,7 +108,6 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const [reminders, setReminders] = useState<number[]>(defaultReminders);
   const [recurrence, setRecurrence] = useState<RecurrenceFrequency>('none');
   const [showMore, setShowMore] = useState(false);
-  const [customReminderMin, setCustomReminderMin] = useState('');
   const [validationError, setValidationError] = useState('');
   const [aiParsing, setAiParsing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -124,7 +122,6 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     setNlInput('');
     setParsedHint(null);
     setValidationError('');
-    setCustomReminderMin('');
     setAddedCount(0);
     keepOpenRef.current = false;
 
@@ -276,13 +273,10 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
     );
   };
 
-  const addCustomReminder = () => {
-    const num = Number(customReminderMin);
-    if (!Number.isFinite(num) || num < 0 || num > 10080) return;
-    if (!reminders.includes(num)) {
-      setReminders((prev) => [...prev, Math.round(num)].sort((a, b) => b - a));
-    }
-    setCustomReminderMin('');
+  const reminderStart = (!allDay && startTime) || DEFAULT_START;
+  const addReminderAt = (time: string) => {
+    const offset = getReminderOffset(time, reminderStart);
+    if (!reminders.includes(offset)) toggleReminder(offset);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -768,31 +762,21 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
                             onClick={() => toggleReminder(min)}
                             className="rounded-full border border-sage bg-sage-soft px-2.5 py-1 text-xs font-medium text-sage"
                           >
-                            {formatReminderLabel(min, lang)} ×
+                            {formatReminderTime(min, reminderStart, lang)} ×
                           </button>
                         ))}
                     </div>
                   )}
-                  <div className="mt-2 flex items-center gap-2">
-                    <Clock className="h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
-                    <input
-                      type="number"
-                      min={0}
-                      max={10080}
-                      value={customReminderMin}
-                      onChange={(e) => setCustomReminderMin(e.target.value)}
-                      placeholder={lang === 'ar' ? 'دقائق مخصصة قبل الموعد' : 'Custom min before'}
-                      className="min-w-0 flex-1 rounded-lg border border-border-hair bg-surface px-2.5 py-1 text-xs text-ink tabular-nums focus:border-sage focus:outline-none sm:w-40 sm:flex-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomReminder}
-                      className="flex items-center gap-1 rounded-full border border-border-hair px-2.5 py-1 text-xs font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>{t.actions.apply}</span>
-                    </button>
-                  </div>
+                  <CustomTimePicker
+                    value=""
+                    onChange={addReminderAt}
+                    disabled={unscheduled}
+                    restAt={reminderStart}
+                    lang={lang}
+                    placeholder={lang === 'ar' ? 'تذكير في وقت محدد' : 'Remind me at a set time'}
+                    ariaLabel={lang === 'ar' ? 'تذكير في وقت محدد' : 'Remind me at a set time'}
+                    className="mt-2 sm:w-64"
+                  />
                 </div>
 
                 <div>

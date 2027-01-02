@@ -4,8 +4,10 @@ import crypto from 'crypto';
 import * as webpush from 'web-push';
 import type { NotificationItem } from '../../src/types.ts';
 import { getOccurrencesForDate } from '../../src/lib/schedule.ts';
+import { DEFAULT_START } from '../../src/lib/reminders.ts';
 import {
   addDays,
+  formatDuration,
   formatTimeDisplay,
   getZonedNow,
   timeToMinutes,
@@ -250,7 +252,7 @@ export async function runReminderTick(): Promise<void> {
     const occs = getOccurrencesForDate(items, dateStr, false);
     for (const occ of occs) {
       if (occ.item.status !== 'scheduled') continue;
-      const startTime = occ.startTime || '09:00';
+      const startTime = occ.startTime || DEFAULT_START;
       const eventStartMs = zonedDateTimeToUtcMs(dateStr, startTime, tz);
       const reminders = Array.isArray(occ.item.reminders) ? occ.item.reminders : [];
 
@@ -273,8 +275,8 @@ export async function runReminderTick(): Promise<void> {
                   ? `غداً الساعة ${formatTimeDisplay(startTime, 'ar')}`
                   : `Tomorrow at ${formatTimeDisplay(startTime, 'en')}`
                 : lang === 'ar'
-                  ? `بعد ${offsetMin} دقيقة (${formatTimeDisplay(startTime, 'ar')})`
-                  : `In ${offsetMin} min (${formatTimeDisplay(startTime, 'en')})`;
+                  ? `بعد ${offsetMin < 60 ? `${offsetMin} دقيقة` : formatDuration(offsetMin, 'ar').replace('ساعتان', 'ساعتين')} (${formatTimeDisplay(startTime, 'ar')})`
+                  : `In ${offsetMin < 60 ? `${offsetMin} min` : formatDuration(offsetMin, 'en')} (${formatTimeDisplay(startTime, 'en')})`;
 
           const detailParts = [whenLabel];
           if (occ.item.person) detailParts.push(occ.item.person);
