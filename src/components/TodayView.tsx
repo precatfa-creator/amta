@@ -48,7 +48,7 @@ interface TodayViewProps {
   onSelectDate: (date: string) => void;
   onOpenQuickAdd: (prefillDate?: string, prefillTime?: string) => void;
   onEditItem: (item: ScheduleItem) => void;
-  onToggleComplete: (item: ScheduleItem) => void;
+  onToggleComplete: (item: ScheduleItem, date?: string) => void;
   onJumpToCalendar: (date: string) => void;
 }
 
@@ -127,7 +127,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   );
 
   const timedOccurrences = dateOccurrences.filter((o) => o.startMinutes !== null);
-  const activeTimedCount = timedOccurrences.filter((o) => o.item.status === 'scheduled').length;
+  const activeTimedCount = timedOccurrences.filter((o) => o.status === 'scheduled').length;
   const timelessOccurrences = dateOccurrences.filter((o) => o.startMinutes === null);
   const afterWorkHours = isToday && zoned.minutes >= timeToMinutes(settings.workingHours.endTime);
 
@@ -162,7 +162,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         weekday: zoned.weekday,
         isToday,
         isWeekend,
-        scheduledCount: activeTimedCount + timelessOccurrences.filter((o) => o.item.status === 'scheduled').length,
+        scheduledCount: activeTimedCount + timelessOccurrences.filter((o) => o.status === 'scheduled').length,
         overdueCount: overdueItems.length,
         lang,
         seed: greetingSeed,
@@ -456,7 +456,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <ul className="divide-y divide-border-hair">
                 {timedOccurrences.map((occ) => {
                   const cat = getCategoryStyle(occ.item.category);
-                  const done = occ.item.status === 'completed';
+                  const done = occ.status === 'completed';
                   return (
                     <li
                       key={occ.occurrenceId}
@@ -533,7 +533,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <CompleteButton
                         done={done}
                         label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
-                        onClick={() => onToggleComplete(occ.item)}
+                        onClick={() => onToggleComplete(occ.item, occ.date)}
                       />
                     </li>
                   );
@@ -588,13 +588,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
               ) : (
                 <ul className="divide-y divide-border-hair">
                   {timelessOccurrences.map((occ) => {
-                    const done = occ.item.status === 'completed';
+                    const done = occ.status === 'completed';
                     return (
                       <li key={occ.occurrenceId} className="flex items-start gap-3 px-4 py-3.5">
                         <CompleteButton
                         done={done}
                         label={`${done ? t.actions.reopen : t.actions.done} "${occ.item.title}"`}
-                        onClick={() => onToggleComplete(occ.item)}
+                        onClick={() => onToggleComplete(occ.item, occ.date)}
                       />
                         <button
                           type="button"

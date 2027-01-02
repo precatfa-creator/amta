@@ -40,7 +40,7 @@ function buildScheduleContext(items: ScheduleItem[], settings: AppSettings): str
         : 'All day / unscheduled time';
       const extras = [
         occ.item.type,
-        occ.item.status,
+        occ.status,
         occ.item.person ? `person: ${occ.item.person}` : '',
         occ.item.location ? `at: ${occ.item.location}` : '',
         occ.item.notes ? `notes: ${occ.item.notes}` : '',

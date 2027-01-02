@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import * as webpush from 'web-push';
 import type { NotificationItem } from '../../src/types.ts';
-import { getOccurrencesForDate } from '../../src/lib/schedule.ts';
+import { getOccurrencesForDate, resumeIfDue } from '../../src/lib/schedule.ts';
 import { DEFAULT_START } from '../../src/lib/reminders.ts';
 import {
   addDays,
@@ -239,6 +239,12 @@ export async function runReminderTick(): Promise<void> {
     }
   }
 
+  // Items on hold come back on their resume date, even while every app is closed
+  for (const item of store.getItems(false)) {
+    const resumed = resumeIfDue(item, zoned.date, now.toISOString());
+    if (resumed) store.upsertItem(resumed);
+  }
+
   const quiet =
     prefs.quietHoursEnabled &&
     isInsideQuietHours(zoned.minutes, prefs.quietHoursStart, prefs.quietHoursEnd);
@@ -251,7 +257,7 @@ export async function runReminderTick(): Promise<void> {
   for (const dateStr of windowDays) {
     const occs = getOccurrencesForDate(items, dateStr, false);
     for (const occ of occs) {
-      if (occ.item.status !== 'scheduled') continue;
+      if (occ.status !== 'scheduled') continue;
       const startTime = occ.startTime || DEFAULT_START;
       const eventStartMs = zonedDateTimeToUtcMs(dateStr, startTime, tz);
       const reminders = Array.isArray(occ.item.reminders) ? occ.item.reminders : [];
@@ -318,7 +324,7 @@ export async function runReminderTick(): Promise<void> {
       if (!data.deliveredReminderKeys[key]) {
         store.markReminderKeyDelivered(key);
         const todayOccs = getOccurrencesForDate(items, zoned.date, false).filter(
-          (o) => o.item.status === 'scheduled'
+          (o) => o.status === 'scheduled'
         );
         const count = todayOccs.length;
         const first = todayOccs.find((o) => o.startTime);
@@ -366,7 +372,7 @@ export async function runReminderTick(): Promise<void> {
         store.markReminderKeyDelivered(key);
         const tomorrow = addDays(zoned.date, 1);
         const tomorrowOccs = getOccurrencesForDate(items, tomorrow, false).filter(
-          (o) => o.item.status === 'scheduled'
+          (o) => o.status === 'scheduled'
         );
         const count = tomorrowOccs.length;
         const first = tomorrowOccs.find((o) => o.startTime);

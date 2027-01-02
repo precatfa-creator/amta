@@ -95,7 +95,7 @@ export interface LocalCommandResult {
 
 function formatDaySection(dateStr: string, items: ScheduleItem[], lang: Language): string {
   const isAr = lang === 'ar';
-  const occs = getOccurrencesForDate(items, dateStr, true).filter((o) => o.item.status !== 'cancelled');
+  const occs = getOccurrencesForDate(items, dateStr, true).filter((o) => o.status !== 'cancelled');
   if (occs.length === 0) {
     return isAr
       ? '> اليوم متاح بالكامل — وقت ممتاز للتركيز أو الراحة.'
@@ -118,7 +118,7 @@ function formatDaySection(dateStr: string, items: ScheduleItem[], lang: Language
       ? isAr
         ? 'تعارض'
         : 'Conflict'
-      : occ.item.status === 'completed'
+      : occ.status === 'completed'
         ? isAr
           ? 'مكتمل'
           : 'Done'
@@ -193,7 +193,7 @@ export function runLocalSlashCommand(
     ];
     for (let i = 0; i < 7; i++) {
       const d = addDays(zoned.date, i);
-      const occs = getOccurrencesForDate(items, d, false).filter((o) => o.item.status === 'scheduled');
+      const occs = getOccurrencesForDate(items, d, false).filter((o) => o.status === 'scheduled');
       const dayLabel =
         i === 0
           ? isAr

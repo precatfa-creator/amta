@@ -58,7 +58,7 @@ import {
 } from './lib/pushClient';
 import { useLiveRefresh } from './hooks/useLiveRefresh';
 import { getNotificationSound, playNotificationSound } from './lib/notificationSounds';
-import { getOccurrencesForDate } from './lib/schedule';
+import { getOccurrencesForDate, resumeIfDue, toggleDone } from './lib/schedule';
 import { LIST_CONFIG, getFacetLabel, isListView, renameFacetValue, sameValue } from './lib/facets';
 import type { ListView } from './lib/facets';
 import { buildPath, parseRoute } from './lib/routes';
@@ -573,6 +573,9 @@ export default function App() {
             void saveCachedNotifications(next);
             return next;
           });
+        } else if (type === 'notification:cleared') {
+          setNotifications([]);
+          void saveCachedNotifications([]);
         } else if (type === 'devices:updated') {
           void refreshDevices();
         }
@@ -620,6 +623,7 @@ export default function App() {
         'notification:created',
         'notification:updated',
         'notification:read-all',
+        'notification:cleared',
         'badge:update',
         'devices:updated',
       ]) {
@@ -717,18 +721,35 @@ export default function App() {
     }
   };
 
-  const handleToggleComplete = async (item: ScheduleItem) => {
-    const nextStatus = item.status === 'completed' ? 'scheduled' : 'completed';
-    const updated: ScheduleItem = {
-      ...item,
-      status: nextStatus,
-      completedAt: nextStatus === 'completed' ? new Date().toISOString() : null,
-      updatedAt: new Date().toISOString(),
-    };
+  /** The item as it was before it was last ticked, for the popup's undo. */
+  const beforeDoneRef = useRef<ScheduleItem | null>(null);
+
+  /** `date` is the ticked day of a repeating item. */
+  const handleToggleComplete = async (item: ScheduleItem, date?: string) => {
+    const today = getZonedNow(settings.timezone).date;
+    const updated = toggleDone(item, today, new Date().toISOString(), date);
+    const newlyDone =
+      (updated.status === 'completed' && item.status !== 'completed') ||
+      (updated.completedDates?.length ?? 0) > (item.completedDates?.length ?? 0);
     await handleSaveItem(updated, true);
-    if (nextStatus === 'completed') {
+    if (newlyDone) {
+      beforeDoneRef.current = item;
       setCompletedItemFeedback(updated);
     }
+  };
+
+  const handlePauseItem = async (item: ScheduleItem, resumeDate: string | null) => {
+    await handleSaveItem(
+      { ...item, status: 'paused', resumeDate, updatedAt: new Date().toISOString() },
+      true
+    );
+  };
+
+  const handleResumeItem = async (item: ScheduleItem) => {
+    await handleSaveItem(
+      { ...item, status: 'scheduled', resumeDate: null, updatedAt: new Date().toISOString() },
+      true
+    );
   };
 
   const handleSaveCompletionFeedback = async (
@@ -815,11 +836,11 @@ export default function App() {
 
   const bulkChangeWithUndo = (
     selected: ScheduleItem[],
-    change: (now: string) => Partial<ScheduleItem>,
+    change: (now: string, item: ScheduleItem) => Partial<ScheduleItem>,
     message: string
   ) => {
     const now = new Date().toISOString();
-    const applied = applyBulkChange(selected.map((i) => ({ ...i, ...change(now), updatedAt: now })));
+    const applied = applyBulkChange(selected.map((i) => ({ ...i, ...change(now, i), updatedAt: now })));
     showToast(message, () => {
       // Wait for the first change to reach the server, otherwise it could land after the undo.
       void applied.then(() => {
@@ -873,7 +894,7 @@ export default function App() {
   const handleBulkComplete = (selected: ScheduleItem[]) =>
     bulkChangeWithUndo(
       selected,
-      (now) => ({ status: 'completed', completedAt: now }),
+      (now, item) => toggleDone(item, getZonedNow(settings.timezone).date, now),
       settings.language === 'ar' ? `تم الإنجاز: ${selected.length}` : `Marked done: ${selected.length}`
     );
 
@@ -994,6 +1015,24 @@ export default function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     try {
       await apiFetch('/api/notifications/read-all', { method: 'POST' });
+    } catch {}
+  };
+
+  const handleRemoveAllNotifications = async () => {
+    const isAr = settings.language === 'ar';
+    const confirmed = await askConfirm({
+      title: isAr ? 'حذف كل الإشعارات؟' : 'Remove all notifications?',
+      body: isAr
+        ? 'تُمسح القائمة كلها، ومعها التذكيرات المؤجلة. لا يمكن التراجع.'
+        : 'Clears the whole list, including snoozed reminders. This cannot be undone.',
+      confirmLabel: isAr ? 'حذف الكل' : 'Remove all',
+    });
+    if (!confirmed) return;
+    void closeShownNotifications(() => true);
+    setNotifications([]);
+    void saveCachedNotifications([]);
+    try {
+      await apiFetch('/api/notifications/dismiss-all', { method: 'POST' });
     } catch {}
   };
 
@@ -1174,10 +1213,23 @@ export default function App() {
     );
   };
 
+  // Items on hold come back by themselves on their resume date, also when the app stays open overnight.
+  useEffect(() => {
+    const resumeDue = () => {
+      const today = getZonedNow(settings.timezone).date;
+      const nowIso = new Date().toISOString();
+      const due = items.flatMap((i) => resumeIfDue(i, today, nowIso) ?? []);
+      if (due.length > 0) void applyBulkChange(due);
+    };
+    resumeDue();
+    const timer = setInterval(resumeDue, 60_000);
+    return () => clearInterval(timer);
+  }, [items, settings.timezone]);
+
   const handleShareSummary = async () => {
     const isAr = settings.language === 'ar';
     const todayOccs = getOccurrencesForDate(items, selectedDate, false).filter(
-      (o) => o.item.status === 'scheduled'
+      (o) => o.status === 'scheduled'
     );
     const title = isAr ? `جدول أمتى (${selectedDate})` : `Amta schedule (${selectedDate})`;
     const lines = todayOccs.map(
@@ -1477,7 +1529,7 @@ export default function App() {
               onSelectDate={setSelectedDate}
               onOpenQuickAdd={openQuickAdd}
               onEditItem={openEditItem}
-              onToggleComplete={(i) => void handleToggleComplete(i)}
+              onToggleComplete={(i, d) => void handleToggleComplete(i, d)}
               onJumpToCalendar={(d) => {
                 setSelectedDate(d);
                 switchView('calendar');
@@ -1500,7 +1552,7 @@ export default function App() {
                 onChangeAnchorDate={setSelectedDate}
                 onOpenQuickAdd={openQuickAdd}
                 onEditItem={openEditItem}
-                onToggleComplete={(i) => void handleToggleComplete(i)}
+                onToggleComplete={(i, d) => void handleToggleComplete(i, d)}
                 onReschedule={handleReschedule}
               />
             )}
@@ -1512,8 +1564,10 @@ export default function App() {
                 customOptions={effectiveCustomOptions}
                 onOpenQuickAdd={() => openQuickAdd(selectedDate)}
                 onEditItem={openEditItem}
-                onToggleComplete={(i) => void handleToggleComplete(i)}
+                onToggleComplete={(i, d) => void handleToggleComplete(i, d)}
                 onCancelItem={(i) => void handleCancelItem(i)}
+                onPauseItem={(i, d) => void handlePauseItem(i, d)}
+                onResumeItem={(i) => void handleResumeItem(i)}
                 onBulkComplete={handleBulkComplete}
                 onBulkRemove={handleRemoveItems}
               />
@@ -1553,8 +1607,10 @@ export default function App() {
                   }}
                   onOpenQuickAdd={() => openQuickAdd(selectedDate)}
                   onEditItem={openEditItem}
-                  onToggleComplete={(i) => void handleToggleComplete(i)}
+                  onToggleComplete={(i, d) => void handleToggleComplete(i, d)}
                   onCancelItem={(i) => void handleCancelItem(i)}
+                  onPauseItem={(i, d) => void handlePauseItem(i, d)}
+                  onResumeItem={(i) => void handleResumeItem(i)}
                 onBulkComplete={handleBulkComplete}
                 onBulkRemove={handleRemoveItems}
                 />
@@ -1709,10 +1765,12 @@ export default function App() {
         settings={settings}
         onClose={() => setCompletedItemFeedback(null)}
         onUndoComplete={async (doneItem) => {
+          const before = beforeDoneRef.current;
           const reopened: ScheduleItem = {
             ...doneItem,
             status: 'scheduled',
             completedAt: null,
+            completedDates: before?.id === doneItem.id ? before.completedDates : doneItem.completedDates,
             updatedAt: new Date().toISOString(),
           };
           await handleSaveItem(reopened, true);
@@ -1730,6 +1788,7 @@ export default function App() {
         isRealtimeConnected={isRealtimeConnected}
         onMarkRead={(id) => void handleMarkRead(id)}
         onMarkAllRead={() => void handleMarkAllRead()}
+        onRemoveAll={() => void handleRemoveAllNotifications()}
         onSnooze={(id, min) => void handleSnooze(id, min)}
         onDismiss={(id) => void handleDismissNotification(id)}
         onAckNotification={(id, evt) => void handleAckNotification(id, evt)}

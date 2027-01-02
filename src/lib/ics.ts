@@ -32,7 +32,7 @@ export function generateIcsCalendar(items: ScheduleItem[], timezone = 'Africa/Tr
   const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
   for (const item of items) {
-    if (item.deleted || item.status === 'cancelled' || !item.date) continue;
+    if (item.deleted || item.status === 'cancelled' || item.status === 'paused' || !item.date) continue;
 
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:${escapeIcsText(item.id)}@amta.app`);

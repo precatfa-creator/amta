@@ -34,7 +34,7 @@ export const COMMON_TIMEZONES = [
 ];
 
 function occursOnDate(item: ScheduleItem, targetDate: string): boolean {
-  if (item.deleted || item.status === 'cancelled') return false;
+  if (item.deleted || item.status === 'cancelled' || item.status === 'paused') return false;
   if (!item.date) return false;
   if (targetDate < item.date) return false;
 
@@ -70,6 +70,50 @@ function occursOnDate(item: ScheduleItem, targetDate: string): boolean {
   return false;
 }
 
+const repeats = (item: ScheduleItem) => Boolean(item.recurrence) && item.recurrence.frequency !== 'none';
+
+/** First date from `from` on which a repeating item is still open, or null when the series is over. */
+export function getNextOpenDate(item: ScheduleItem, from: string): string | null {
+  if (!item.date) return null;
+  const open = { ...item, status: 'scheduled' as const };
+  // Far enough for the longest gap allowed: every 30 months.
+  const end = addDays(from > item.date ? from : item.date, 1000);
+  for (let date = from > item.date ? from : item.date; date <= end; date = addDays(date, 1)) {
+    if (occursOnDate(open, date) && !item.completedDates?.includes(date)) return date;
+  }
+  return null;
+}
+
+/**
+ * The item after its done button is pressed. A repeating item only ticks one date:
+ * the one given, or else its next open one. Anything closed goes back to scheduled.
+ */
+export function toggleDone(item: ScheduleItem, today: string, nowIso: string, date?: string): ScheduleItem {
+  const changed = { ...item, updatedAt: nowIso };
+  if (item.status === 'completed' || item.status === 'cancelled') {
+    return { ...changed, status: 'scheduled', completedAt: null };
+  }
+  if (item.status === 'scheduled' && repeats(item)) {
+    const target = date ?? getNextOpenDate(item, today);
+    if (target) {
+      const done = item.completedDates ?? [];
+      return {
+        ...changed,
+        completedDates: done.includes(target) ? done.filter((d) => d !== target) : [...done, target],
+      };
+    }
+  }
+  return { ...changed, status: 'completed', completedAt: nowIso, resumeDate: null };
+}
+
+/** A paused item whose resume date has arrived, scheduled again. Null when nothing is due. */
+export function resumeIfDue(item: ScheduleItem, today: string, nowIso: string): ScheduleItem | null {
+  if (item.deleted || item.status !== 'paused' || !item.resumeDate || item.resumeDate > today) return null;
+  // A one-off that was due before it came back moves to the resume date, not straight to overdue.
+  const date = !repeats(item) && item.date && item.date < item.resumeDate ? item.resumeDate : item.date;
+  return { ...item, status: 'scheduled', resumeDate: null, date, updatedAt: nowIso };
+}
+
 export function getOccurrencesForDate(
   items: ScheduleItem[],
   targetDate: string,
@@ -79,8 +123,9 @@ export function getOccurrencesForDate(
 
   for (const item of items) {
     if (item.deleted) continue;
-    if (!includeCompleted && item.status === 'completed') continue;
     if (!occursOnDate(item, targetDate)) continue;
+    const status = item.completedDates?.includes(targetDate) ? 'completed' : item.status;
+    if (!includeCompleted && status === 'completed') continue;
 
     const isRecurringInstance = item.recurrence?.frequency !== 'none' && item.date !== targetDate;
     const hasTime = !item.allDay && Boolean(item.startTime);
@@ -92,6 +137,7 @@ export function getOccurrencesForDate(
       occurrenceId: `${item.id}::${targetDate}`,
       item,
       date: targetDate,
+      status,
       startTime: hasTime ? item.startTime : null,
       startMinutes,
       endMinutes,
@@ -104,7 +150,7 @@ export function getOccurrencesForDate(
   // Detect scheduling conflicts among active timed occurrences
   const activeTimed = occurrences.filter(
     (occ) =>
-      occ.item.status === 'scheduled' &&
+      occ.status === 'scheduled' &&
       occ.startMinutes !== null &&
       occ.endMinutes !== null &&
       occ.endMinutes > occ.startMinutes
@@ -142,7 +188,7 @@ export function getOccupiedIntervals(occurrences: ResolvedOccurrence[]): TimeSlo
   const raw = occurrences
     .filter(
       (occ) =>
-        occ.item.status === 'scheduled' &&
+        occ.status === 'scheduled' &&
         occ.startMinutes !== null &&
         occ.endMinutes !== null &&
         occ.endMinutes > occ.startMinutes
@@ -246,7 +292,7 @@ export function checkAvailabilityAt(
 
   const conflicts = occs.filter(
     (occ) =>
-      occ.item.status === 'scheduled' &&
+      occ.status === 'scheduled' &&
       occ.startMinutes !== null &&
       occ.endMinutes !== null &&
       occ.startMinutes < end &&
@@ -371,7 +417,7 @@ export function findConflictsForDraft(
   return getOccurrencesForDate(items, draft.date, false).filter(
     (occ) =>
       occ.item.id !== draft.id &&
-      occ.item.status === 'scheduled' &&
+      occ.status === 'scheduled' &&
       occ.startMinutes !== null &&
       occ.endMinutes !== null &&
       occ.startMinutes < end &&

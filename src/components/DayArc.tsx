@@ -53,7 +53,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
   const shownMinutes = probe ?? nowMinutes;
   const status = shownMinutes === null ? null : describeMoment(timed, shownMinutes);
   const time = (minutes: number) => formatTimeDisplay(minutesToTime(minutes), lang);
-  const openCount = timed.filter((o) => o.item.status === 'scheduled').length;
+  const openCount = timed.filter((o) => o.status === 'scheduled').length;
 
   const statusText = (() => {
     if (!status || shownMinutes === null) {
@@ -125,7 +125,7 @@ export const DayArc: React.FC<DayArcProps> = ({ occurrences, nowMinutes, lang, o
             />
           )}
           {timed.map((o) => {
-            const done = o.item.status !== 'scheduled';
+            const done = o.status !== 'scheduled';
             return (
               <path
                 key={o.occurrenceId}

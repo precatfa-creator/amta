@@ -11,6 +11,7 @@ interface NotificationDrawerProps {
   isRealtimeConnected?: boolean;
   onMarkRead: (id: string) => void;
   onMarkAllRead: () => void;
+  onRemoveAll: () => void;
   onSnooze: (id: string, minutes: number) => void;
   onDismiss: (id: string) => void;
   onOpenItem: (itemId: string) => void;
@@ -51,6 +52,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   isRealtimeConnected = false,
   onMarkRead,
   onMarkAllRead,
+  onRemoveAll,
   onSnooze,
   onDismiss,
   onOpenItem,
@@ -175,6 +177,15 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   className="rounded-full px-2.5 py-1.5 text-xs font-medium text-sage transition-colors hover:bg-sage-soft whitespace-nowrap"
                 >
                   {t.actions.markAllRead}
+                </button>
+              )}
+              {notifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onRemoveAll}
+                  className="rounded-full px-2.5 py-1.5 text-xs font-medium text-coral transition-colors hover:bg-coral-soft whitespace-nowrap"
+                >
+                  {t.actions.removeAll}
                 </button>
               )}
               <button

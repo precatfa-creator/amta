@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ListChecks,
+  Pause,
+  Play,
   Plus,
   Repeat,
   RotateCcw,
@@ -11,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { AppSettings, CustomTaxonomyOptions, ScheduleItem } from '../types';
 import { getTypeLabel, translations } from '../lib/i18n';
-import { getOverdueItems } from '../lib/schedule';
+import { getNextOpenDate, getOverdueItems } from '../lib/schedule';
 import {
   LIST_CONFIG,
   getFacetDot,
@@ -27,7 +29,8 @@ import { CompleteButton } from './CompleteButton';
 import { CustomCheckbox } from './CustomCheck';
 import { CustomSelect } from './CustomSelect';
 import { SelectionBar } from './SelectionBar';
-import { formatDateLabel, formatTimeDisplay } from '../lib/timezone';
+import { addDays, formatDateLabel, formatTimeDisplay, getZonedNow } from '../lib/timezone';
+import { PauseDialog } from './PauseDialog';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 
 type TaskFilter =
@@ -37,6 +40,7 @@ type TaskFilter =
   | 'commitments'
   | 'waiting'
   | 'followups'
+  | 'paused'
   | 'completed';
 
 /** Items further away than this show only their date. */
@@ -50,8 +54,10 @@ interface TasksViewProps {
   scope?: { listView: ListView; value: string; onBack: () => void };
   onOpenQuickAdd: () => void;
   onEditItem: (item: ScheduleItem) => void;
-  onToggleComplete: (item: ScheduleItem) => void;
+  onToggleComplete: (item: ScheduleItem, date?: string) => void;
   onCancelItem: (item: ScheduleItem) => void;
+  onPauseItem: (item: ScheduleItem, resumeDate: string | null) => void;
+  onResumeItem: (item: ScheduleItem) => void;
   onBulkComplete: (items: ScheduleItem[]) => void;
   /** Resolves to false when the user cancels. */
   onBulkRemove: (items: ScheduleItem[]) => Promise<boolean>;
@@ -66,6 +72,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onEditItem,
   onToggleComplete,
   onCancelItem,
+  onPauseItem,
+  onResumeItem,
   onBulkComplete,
   onBulkRemove,
 }) => {
@@ -78,6 +86,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null);
   const isPhone = useMediaQuery('(max-width: 639px)');
   const [showFilters, setShowFilters] = useState(false);
+  const [pausing, setPausing] = useState<ScheduleItem | null>(null);
   const [facets, setFacets] = useState<FacetFilters>({});
 
   const now = useNow(60_000);
@@ -109,6 +118,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
     [items, facets, scopeFacet, scopeValue]
   );
 
+  const today = getZonedNow(tz).date;
+  const shownDate = (item: ScheduleItem) =>
+    item.status === 'scheduled' && item.recurrence.frequency !== 'none'
+      ? (getNextOpenDate(item, today) ?? item.date)
+      : item.date;
+
   const filtered = useMemo(() => {
     return inScope
       .filter((item) => {
@@ -123,6 +138,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
             return item.status === 'scheduled' && item.type === 'waiting';
           case 'followups':
             return item.status === 'scheduled' && (item.type === 'followup' || item.type === 'call');
+          case 'paused':
+            return item.status === 'paused';
           case 'completed':
             return item.status === 'completed' || item.status === 'cancelled';
           case 'all':
@@ -132,12 +149,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
       })
       .sort((a, b) => {
         const priOrder: Record<string, number> = { high: 0, normal: 1, low: 2 };
-        const dateA = a.date || '9999-99-99';
-        const dateB = b.date || '9999-99-99';
+        const dateA = shownDate(a) || '9999-99-99';
+        const dateB = shownDate(b) || '9999-99-99';
         if (dateA !== dateB) return dateA.localeCompare(dateB);
         return (priOrder[a.priority] ?? 1) - (priOrder[b.priority] ?? 1);
       });
-  }, [inScope, filter, overdueIds]);
+  }, [inScope, filter, overdueIds, today]);
 
   const counts = useMemo(() => {
     const open = inScope.filter((i) => i.status === 'scheduled');
@@ -148,6 +165,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       commitments: open.filter((i) => i.type === 'commitment').length,
       waiting: open.filter((i) => i.type === 'waiting').length,
       followups: open.filter((i) => i.type === 'followup' || i.type === 'call').length,
+      paused: inScope.filter((i) => i.status === 'paused').length,
       completed: inScope.filter((i) => i.status === 'completed' || i.status === 'cancelled').length,
     };
   }, [inScope, overdueIds]);
@@ -203,6 +221,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     { key: 'commitments', label: t.tasks.commitments, count: counts.commitments },
     { key: 'waiting', label: t.tasks.waiting, count: counts.waiting },
     { key: 'followups', label: t.tasks.followups, count: counts.followups },
+    { key: 'paused', label: t.tasks.onHold, count: counts.paused },
     { key: 'completed', label: t.tasks.completed, count: counts.completed },
   ];
 
@@ -362,8 +381,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <span>{getTypeLabel(item.type, lang)}</span>
                       <span aria-hidden="true">·</span>
                       <span className={isOverdue ? 'font-medium text-coral' : ''}>
-                        {item.date
-                          ? formatDateLabel(item.date, lang, { weekday: 'short', month: 'short' })
+                        {shownDate(item)
+                          ? formatDateLabel(shownDate(item)!, lang, { weekday: 'short', month: 'short' })
                           : t.tasks.noDate}
                         {item.startTime ? ` ${formatTimeDisplay(item.startTime, lang)}` : ''}
                       </span>
@@ -393,20 +412,51 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           </span>
                         </>
                       )}
+                      {item.status === 'paused' && item.resumeDate && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {t.tasks.resumesOn} {formatDateLabel(item.resumeDate, lang, { month: 'short' })}
+                          </span>
+                        </>
+                      )}
                       {isCancelled && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>{t.tasks.cancelItem}</span>
+                          <span>{t.tasks.cancelled}</span>
                         </>
                       )}
                     </p>
                   </button>
 
                   <div className={`${selecting ? 'hidden' : 'flex'} shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity`}>
-                    {item.status === 'scheduled' ? (
+                    {item.status === 'scheduled' && (
+                      <button
+                        type="button"
+                        aria-label={`${t.tasks.pause} "${item.title}"`}
+                        title={t.tasks.pause}
+                        onClick={() => setPausing(item)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint hover:bg-sage-soft hover:text-sage"
+                      >
+                        <Pause className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {item.status === 'paused' && (
+                      <button
+                        type="button"
+                        aria-label={`${t.tasks.resume} "${item.title}"`}
+                        title={t.tasks.resume}
+                        onClick={() => onResumeItem(item)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint hover:bg-sage-soft hover:text-sage"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {item.status === 'scheduled' || item.status === 'paused' ? (
                       <button
                         type="button"
                         aria-label={`${t.tasks.cancelItem} "${item.title}"`}
+                        title={t.tasks.cancelItem}
                         onClick={() => onCancelItem(item)}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint hover:bg-coral-soft hover:text-coral"
                       >
@@ -416,6 +466,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <button
                         type="button"
                         aria-label={`${t.actions.reopen} "${item.title}"`}
+                        title={t.actions.reopen}
                         onClick={() => onToggleComplete(item)}
                         className="flex h-8 w-8 items-center justify-center rounded-full text-ink-faint hover:bg-sage-soft hover:text-sage"
                       >
@@ -430,6 +481,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
         )}
       </div>
       <ShowMore auto lang={lang} remaining={paged.remaining} onShowMore={paged.showMore} />
+
+      {pausing && (
+        <PauseDialog
+          title={pausing.title}
+          minDate={addDays(today, 1)}
+          lang={lang}
+          onClose={() => setPausing(null)}
+          onPause={(resumeDate) => {
+            onPauseItem(pausing, resumeDate);
+            setPausing(null);
+          }}
+        />
+      )}
 
       {selecting && (
         <SelectionBar

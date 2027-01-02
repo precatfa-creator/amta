@@ -15,6 +15,7 @@ function getCommit(): string {
   }
 }
 
+// Installed apps keep an icon until its address changes: raise ?v= in the manifest when the art changes.
 export default defineConfig(() => {
   return {
     define: {
@@ -51,32 +52,32 @@ export default defineConfig(() => {
               short_name: 'Add',
               description: 'Quickly register an appointment or commitment',
               url: '/?action=quick-add',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'Calendar',
               short_name: 'Calendar',
               description: 'Check schedule and availability',
               url: '/?view=calendar',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
             },
             {
               name: 'Assistant',
               short_name: 'Ask Amta',
               description: 'Ask Amta about your schedule',
               url: '/?view=assistant',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+              icons: [{src: '/pwa-192x192.png?v=2', sizes: '192x192', type: 'image/png'}],
             },
           ],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192.png?v=2',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
